@@ -22,15 +22,15 @@ export class FX {
       uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `attribute vec4 ip, iv, ik, ic; uniform float uT; uniform vec2 uWind; varying vec2 vU, vL; varying vec4 vC; varying float vA, vG; varying vec3 vW;
         void main(){ float t = uT - ip.w, L = ik.x; float a = t / L; if (a < 0.0 || a > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-          float dr = ik.y; vec3 p = ip.xyz + iv.xyz * (1.0 - exp(-dr * t)) / dr; p.xz += uWind * 0.55 * t * t / (t + 1.2); p.y += ik.w * t - 0.0; 
-          float sz = mix(ik.z * 0.35, ik.z, 1.0 - exp(-3.2 * a)) * (1.0 + a * 0.9); float r = iv.w * 6.28 + (fract(iv.w * 91.7) - 0.5) * t * 0.9; vec2 q = mat2(cos(r), -sin(r), sin(r), cos(r)) * position.xy;
+          float dr = ik.y, rn = fract(iv.w), den = floor(iv.w) * 0.01; vec3 p = ip.xyz + iv.xyz * (1.0 - exp(-dr * t)) / dr; p.xz += uWind * 0.55 * t * t / (t + 1.2); p.y += ik.w * t - 0.0; 
+          float sz = mix(ik.z * 0.35, ik.z, 1.0 - exp(-3.2 * a)) * (1.0 + a * 0.9); float r = rn * 6.28 + (fract(rn * 91.7) - 0.5) * t * 0.9; vec2 q = mat2(cos(r), -sin(r), sin(r), cos(r)) * position.xy;
           vL = vec2(r, 0.0); vec4 mv = viewMatrix * vec4(p, 1.0); vG = (p.y + position.y * sz * 0.8) - ic.w; mv.xy += q * sz; mv.z += sz * 0.35; vW = p + (inverse(viewMatrix) * vec4(q * sz, 0.0, 0.0)).xyz;
-          float c = floor(fract(iv.w * 37.3) * 4.0); vU = (position.xy * 0.5 + 0.5) * 0.5 + vec2(mod(c, 2.0), floor(c / 2.0)) * 0.5; vC = ic; vA = smoothstep(0.0, 0.05, a) * pow(1.0 - a, 1.6) * smoothstep(0.4, 1.6, -mv.z); gl_Position = projectionMatrix * mv; }`,
+          float c = floor(fract(rn * 37.3) * 4.0); vU = (position.xy * 0.5 + 0.5) * 0.5 + vec2(mod(c, 2.0), floor(c / 2.0)) * 0.5; vC = ic; vA = smoothstep(0.0, 0.05, a) * pow(1.0 - a, 1.6) * smoothstep(0.6, 3.6, -mv.z) * den; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D tPuff; uniform vec3 uSunC, uAmb, uSunDir, uHaze, uHazeSun; uniform float uSunVis, uFog; varying vec2 vU, vL; varying vec4 vC; varying float vA, vG; varying vec3 vW;
         void main(){ vec4 t = texture2D(tPuff, vU); float a = t.b * vA * smoothstep(-0.02, 0.22, vG); if (a < 0.003) discard; vec2 n = t.rg * 2.0 - 1.0; n = mat2(cos(vL.x), sin(vL.x), -sin(vL.x), cos(vL.x)) * n;
           vec3 N = normalize(vec3(n, 0.55)); vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); vec3 V = normalize(vW - cameraPosition); float fw = pow(max(dot(V, uSunDir), 0.0), 5.0);
           float l = 0.34 + 0.66 * max(dot(N, s), 0.0); vec3 c = vC.rgb * (uSunC * uSunVis * (l * 0.30 + fw * 0.75 * (1.0 - t.b * 0.55)) + uAmb);
-          float f = 1.0 - exp(-uFog * distance(vW, cameraPosition)); c = mix(c, mix(uHaze, uHazeSun, fw), f); gl_FragColor = vec4(c * a, a); }`,
+          float f = 1.0 - exp(-uFog * distance(vW, cameraPosition));  c = mix(c, mix(uHaze, uHazeSun, fw), f); gl_FragColor = vec4(c * a, a); }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; scene.add(this.mesh);
     // clods
@@ -40,27 +40,29 @@ export class FX {
     this.tracks = [new Track(scene, field, 0.062, 0), new Track(scene, field, 0.078, 1)];
   }
   puff(x, y, z, vx, vy, vz, life, drag, size, rise, col, gy, dens = 1) {
-    const i = this.i++ % this.N, a = this.a, o = i * 4; a.p.set([x, y, z, this.time], o); a.v.set([vx, vy, vz, Math.random()], o); a.k.set([life, drag, size, rise], o); a.c.set([col[0], col[1], col[2], gy], o); this.dirty = true;
+    const i = this.i++ % this.N, a = this.a, o = i * 4; a.p.set([x, y, z, this.time], o); a.v.set([vx, vy, vz, Math.random() * 0.999 + Math.round(dens * 100)], o); a.k.set([life, drag, size, rise], o); a.c.set([col[0], col[1], col[2], gy], o); this.dirty = true;
   }
   clod(p, v, s) { const c = this.cl[this.ci++ % this.C]; c.t = 2.2; c.p.copy(p); c.v.copy(v); c.w.set(Math.random() * 20 - 10, Math.random() * 20 - 10, Math.random() * 20 - 10); c.s = s; }
   /** s: contact info from the physics for this frame */
   ride(s, dt) {
-    const col = s.surf >= 2 ? [0.62, 0.50, 0.40] : s.surf > 0.5 ? [0.52, 0.30, 0.18] : [0.62, 0.36, 0.22], R = Math.random;
+    const col = s.surf >= 2 ? [0.62, 0.50, 0.40] : s.surf > 0.5 ? [0.58, 0.40, 0.29] : [0.66, 0.46, 0.33], R = Math.random;
     const roost = clamp(Math.abs(s.slip) / 7, 0, 1) * s.rOn, roll = clamp((s.speed - 3) / 22, 0, 1), side = clamp(Math.abs(s.lat) / 5, 0, 1); const am = s.surf >= 2 ? 0.25 : 1;
-    this.acc = (this.acc || 0) + dt * ((roost * 46 + side * 26) * am + roll * 26 * (s.rOn ? 1 : 0) * am);
-    while (this.acc > 1) { this.acc--; const k = R(), p = s.rp, big = 0.55 + roll * 1.15 + roost * 0.5; this.puff(p[0] + (R() - 0.5) * 0.2, p[1] + 0.08 + R() * 0.12, p[2] + (R() - 0.5) * 0.2, -s.f[0] * (1.2 + roost * 5.5 * k) + s.v[0] * 0.28 + (R() - 0.5) * 1.4, 0.5 + R() * 1.1 + roost * 2.4 * k, -s.f[2] * (1.2 + roost * 5.5 * k) + s.v[2] * 0.28 + (R() - 0.5) * 1.4, 1.1 + R() * 1.6 + roll * 1.3, 1.9, big * (0.7 + R() * 0.7), 0.10 + R() * 0.22, col, p[1]); }
+    this.acc = (this.acc || 0) + dt * ((roost * 70 + side * 40) * am + roll * 40 * (s.rOn ? 1 : 0) * am);
+    while (this.acc > 1) { this.acc--; const k = R(), p = s.rp, big = 0.55 + roll * 1.15 + roost * 0.5; this.puff(p[0] + (R() - 0.5) * 0.2, p[1] + 0.08 + R() * 0.12, p[2] + (R() - 0.5) * 0.2, -s.f[0] * (1.2 + roost * 5.5 * k) + s.v[0] * 0.28 + (R() - 0.5) * 1.4, 0.5 + R() * 1.1 + roost * 2.4 * k, -s.f[2] * (1.2 + roost * 5.5 * k) + s.v[2] * 0.28 + (R() - 0.5) * 1.4, 1.1 + R() * 1.6 + roll * 1.3, 1.9, big * (0.6 + R() * 0.9), 0.10 + R() * 0.25, col, p[1], 0.55 + R() * 0.35); }
     this.ca = (this.ca || 0) + dt * (roost * 95 + side * 18) * am;
     while (this.ca > 1) { this.ca--; const p = s.rp, sp = 4 + R() * 8 * (0.4 + roost); this.clod(new THREE.Vector3(p[0] - s.f[0] * 0.18, p[1] + 0.06, p[2] - s.f[2] * 0.18), new THREE.Vector3(-s.f[0] * sp + s.v[0] * 0.6 + (R() - 0.5) * 2.2, 1.8 + R() * 4.2 * (0.4 + roost), -s.f[2] * sp + s.v[2] * 0.6 + (R() - 0.5) * 2.2), 0.006 + R() ** 3 * 0.028); }
-    if (s.fOn && s.speed > 6 && s.surf < 2) { this.fa = (this.fa || 0) + dt * roll * 12; while (this.fa > 1) { this.fa--; const p = s.fp; this.puff(p[0], p[1] + 0.06, p[2], s.v[0] * 0.35 + (R() - 0.5), 0.4 + R() * 0.6, s.v[2] * 0.35 + (R() - 0.5), 0.8 + R() * 0.8, 2.2, 0.35 + R() * 0.45, 0.15, col, p[1]); } }
+    if (s.fOn && s.speed > 6 && s.surf < 2) { this.fa = (this.fa || 0) + dt * roll * 12; while (this.fa > 1) { this.fa--; const p = s.fp; this.puff(p[0], p[1] + 0.06, p[2], s.v[0] * 0.35 + (R() - 0.5), 0.4 + R() * 0.6, s.v[2] * 0.35 + (R() - 0.5), 0.8 + R() * 0.8, 2.2, 0.35 + R() * 0.45, 0.15, col, p[1], 0.35); } }
   }
-  burst(p, v, k) { const R = Math.random, col = [0.60, 0.35, 0.21], n = Math.round(10 + 26 * k); for (let i = 0; i < n; i++) { const a = R() * 6.283, s = 1.5 + R() * 5 * k; this.puff(p[0] + Math.cos(a) * 0.3, p[1] + 0.12, p[2] + Math.sin(a) * 0.3, Math.cos(a) * s + v[0] * 0.3, 0.6 + R() * 1.8 * k, Math.sin(a) * s + v[2] * 0.3, 1.2 + R() * 2, 2.4, 0.7 + R() * 1.3 * k, 0.15, col, p[1]); } for (let i = 0; i < n * 2; i++) { const a = R() * 6.283, s = 1 + R() * 5 * k; this.clod(new THREE.Vector3(p[0], p[1] + 0.08, p[2]), new THREE.Vector3(Math.cos(a) * s + v[0] * 0.4, 1 + R() * 4 * k, Math.sin(a) * s + v[2] * 0.4), 0.006 + R() ** 3 * 0.03); } }
-  exhaust(p, b, thr, dt) { this.ea = (this.ea || 0) + dt * (3 + thr * 16); while (this.ea > 1) { this.ea--; const g = 0.42; this.puff(p.x, p.y, p.z, -b.Z[0] * 2.4, 0.3, -b.Z[2] * 2.4, 0.35 + Math.random() * 0.35, 3, 0.10 + Math.random() * 0.1, 0.35, [g, g, g * 1.04], p.y - 0.55); } }
+  burst(p, v, k) { const R = Math.random, col = [0.62, 0.43, 0.31], n = Math.round(8 + 20 * k); for (let i = 0; i < n; i++) { const a = R() * 6.283, s = 1.5 + R() * 5 * k; this.puff(p[0] + Math.cos(a) * 0.3, p[1] + 0.12, p[2] + Math.sin(a) * 0.3, Math.cos(a) * s + v[0] * 0.3, 0.6 + R() * 1.8 * k, Math.sin(a) * s + v[2] * 0.3, 1.2 + R() * 2, 2.4, 0.7 + R() * 1.5 * k, 0.15, col, p[1], 0.22 + R() * 0.16); } for (let i = 0; i < n * 2; i++) { const a = R() * 6.283, s = 1 + R() * 5 * k; this.clod(new THREE.Vector3(p[0], p[1] + 0.08, p[2]), new THREE.Vector3(Math.cos(a) * s + v[0] * 0.4, 1 + R() * 4 * k, Math.sin(a) * s + v[2] * 0.4), 0.006 + R() ** 3 * 0.03); } }
+  exhaust(p, b, thr, dt) { this.ea = (this.ea || 0) + dt * (3 + thr * 16); while (this.ea > 1) { this.ea--; const g = 0.42; this.puff(p.x, p.y, p.z, -b.Z[0] * 2.4, 0.3, -b.Z[2] * 2.4, 0.35 + Math.random() * 0.35, 3, 0.10 + Math.random() * 0.1, 0.35, [g, g, g * 1.04], p.y - 0.55, 0.16 + thr * 0.2); } }
   update(dt, vis) {
     this.time += dt; this.u.uT.value = this.time; this.u.uSunVis.value = vis; if (this.dirty) { for (const n in this.at) this.at[n].needsUpdate = true; this.dirty = false; }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(); let n = 0;
     for (const c of this.cl) { if (c.t <= 0) continue; c.t -= dt; c.v.y -= 9.81 * dt; c.p.addScaledVector(c.v, dt); const h = this.f.height(c.p.x, c.p.z, c.p.y + 0.3); if (c.p.y < h + c.s * 0.5) { c.p.y = h + c.s * 0.5; if (c.v.y < -0.6) { c.v.y *= -0.28; c.v.x *= 0.5; c.v.z *= 0.5; c.w.multiplyScalar(0.5); } else { c.v.set(0, 0, 0); c.w.set(0, 0, 0); } } c.r.addScaledVector(c.w, dt); e.set(c.r.x, c.r.y, c.r.z); q.setFromEuler(e); s.setScalar(c.s * clamp(c.t * 4, 0, 1)); this.clods.setMatrixAt(n++, m.compose(c.p, q, s)); }
     this.clods.count = n; this.clods.instanceMatrix.needsUpdate = true;
   }
+  /** Low dust drifting over the pad on the wind. */
+  ambient(p, dt) { this.am = (this.am || 0) + dt * 5; const R = Math.random; while (this.am > 1) { this.am--; const a = R() * 6.283, d = 9 + R() * 42, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = this.f.height(x, z); this.puff(x, y + 0.3, z, 0, 0.05, 0, 5 + R() * 6, 1, 3 + R() * 5, 0.04, [0.66, 0.48, 0.36], y - 0.4, 0.035 + R() * 0.05); } }
   light(T, env) { this.u.uSunC.value.setRGB(...T.sun).multiplyScalar(T.sunI * 0.36); this.u.uAmb.value.setRGB(...env); }
   clear() { this.a.p.fill(-100); this.at.p.needsUpdate = true; for (const c of this.cl) c.t = 0; }
 }

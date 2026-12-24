@@ -10,22 +10,27 @@ export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 // Graphics tiers. "ultra" streams 4K terrain and livery maps in after the start.
 export const TIERS = {
-  low:    { tex: '1k', shadow: 1024, dpr: 1,   ao: false, msaa: 0, plants: 0.35, lod: 0.55, grass: 0,    blur: false },
-  medium: { tex: '2k', shadow: 2048, dpr: 1.25, ao: false, msaa: 2, plants: 0.7,  lod: 0.8,  grass: 900,  blur: true },
-  high:   { tex: '2k', shadow: 4096, dpr: 1.5, ao: true,  msaa: 4, plants: 1,    lod: 1,    grass: 2200, blur: true },
-  ultra:  { tex: '4k', shadow: 4096, dpr: 2,   ao: true,  msaa: 4, plants: 1,    lod: 1.35, grass: 3600, blur: true },
+  low:    { fine: false, tex: '1k', shadow: 1024, dpr: 1,   ao: false, msaa: 0, plants: 0.35, lod: 0.55, grass: 0,    blur: false },
+  medium: { fine: false, tex: '2k', shadow: 2048, dpr: 1.25, ao: false, msaa: 2, plants: 0.7,  lod: 0.8,  grass: 900,  blur: true },
+  high:   { fine: true, tex: '2k', shadow: 4096, dpr: 1.5, ao: true,  msaa: 4, plants: 1,    lod: 1,    grass: 2200, blur: true },
+  ultra:  { fine: true, tex: '4k', shadow: 4096, dpr: 2,   ao: true,  msaa: 4, plants: 1,    lod: 1.35, grass: 3600, blur: true },
 };
 
+const vs0 = new THREE.DepthTexture(1, 1); vs0.compareFunction = THREE.LessEqualCompare;
 export const TIMES = {
   golden: {
-    sky: 'sky_golden', el: 14, sun: [1.0, 0.70, 0.42], sunI: 9.0, env: 1.25, skyGain: 1.0, exposure: 0.86,
-    haze: [0.50, 0.44, 0.40], hazeSun: [1.35, 0.86, 0.46], fog: 0.00030, disc: [60, 38, 18],
+    sky: 'sky_golden', el: 14, sun: [1.0, 0.75, 0.48], sunI: 10.5, env: 0.92, skyGain: 0.80, exposure: 0.70,
+    haze: [0.60, 0.62, 0.66], hazeSun: [1.9, 1.32, 0.74], fog: 0.00026, disc: [60, 44, 26],
   },
   noon: {
     sky: 'sky_noon', el: 47.9, sun: [1.0, 0.95, 0.87], sunI: 8.6, env: 0.95, skyGain: 1.0, exposure: 0.60,
     haze: [0.60, 0.70, 0.86], hazeSun: [0.95, 0.94, 0.92], fog: 0.00016, disc: [0, 0, 0],
   },
 };
+
+// Wider, denser shadow filter than the stock five taps.
+{ const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('shadow = (\n\t\t\t\t\ttexture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( 0, 5'), b = C.shadowmap_pars_fragment.indexOf(') * 0.2;', a);
+  if (a > 0) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + 'shadow = 0.0; for ( int i = 0; i < 14; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 14, phi ) * radius, shadowCoord.z ) ); shadow /= 14.0;' + C.shadowmap_pars_fragment.slice(b + 8); }
 
 // Uniforms shared by reference between every patched material.
 export const U = {
@@ -39,6 +44,7 @@ export const U = {
   uFarMaps: { value: null },    // far: r ao, g golden, b noon
   uTOD: { value: new THREE.Vector2(1, 0) }, // selects golden / noon channel
   uFocus: { value: new THREE.Vector3() },   // centre of the dynamic shadow map
+  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 },
   uWind: { value: new THREE.Vector2(0.8, 0.35) },
 };
 
@@ -47,6 +53,9 @@ uniform vec3 uSunDir, uHaze, uHazeSun; uniform float uFog, uTime;
 uniform sampler2D uMaps, uAO; uniform vec2 uTOD; uniform vec3 uFocus;
 varying vec3 vWP;
 float gBakedSun = 1.0; float gBakedAO = 1.0;
+uniform mat4 uVM; uniform highp sampler2DShadow uVS; uniform float uVOn;
+float venueSun(vec3 wp){ if (uVOn < 0.5) return 1.0; vec3 p = (uVM * vec4(wp, 1.0)).xyz; if (p.x < 0.005 || p.x > 0.995 || p.y < 0.005 || p.y > 0.995 || p.z > 1.0) return 1.0;
+  vec2 t = 0.9 / vec2(textureSize(uVS, 0)); p.z -= 0.0012; return (texture(uVS, p) + texture(uVS, p + vec3(t.x, t.y * 0.4, 0.0)) + texture(uVS, p + vec3(-t.x * 0.4, t.y, 0.0)) + texture(uVS, p + vec3(-t.x, -t.y * 0.4, 0.0)) + texture(uVS, p + vec3(t.x * 0.4, -t.y, 0.0))) * 0.2; }
 void bakedLight(vec3 wp, vec2 off){
   vec2 uv = (wp.xz + off) / 1024.0 + 0.5;
   if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
@@ -55,6 +64,7 @@ void bakedLight(vec3 wp, vec2 off){
     float w = smoothstep(26.0, 34.0, distance(wp.xz, uFocus.xz));
     gBakedSun = mix(max(all, terr), all, w); gBakedAO = a.r;
   }
+  gBakedSun = min(gBakedSun, venueSun(wp));
 }
 vec3 aerial(vec3 col, vec3 wp){
   vec3 v = wp - cameraPosition; float d = length(v); v /= max(d, 1e-3);

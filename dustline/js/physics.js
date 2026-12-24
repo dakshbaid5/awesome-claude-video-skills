@@ -44,7 +44,7 @@ export class Bike {
     this.th = Math.asin(cl(-(n[0] * Math.sin(h) + n[2] * Math.cos(h)), -1, 1)); this.ph = 0; this.ps = 0;
     this.dh = this.dth = this.dph = this.dps = 0;
     this.gear = 0; this.rpm = SPEC.idle; this.shift = 0; this.thr = 0; this.steerVis = 0; this.preload = 0; this.pop = 0;
-    this.air = 0; this.airborne = false; this.airTime = 0; this.crashed = false; this.balance = 0; this.settle = 0; this.rel = 0;
+    this.air = 0; this.airborne = false; this.airTime = 0; this.crashed = false; this.balance = 0; this.settle = 0; this.rel = 0; this.hold = false;
     this.R.w = this.F.w = v / SPEC.r; this.R.c = this.F.c = 0.1; this.R.spin = this.F.spin = 0;
     this.lat = 0; this.slipAng = 0; this.speed = Math.abs(v); this.fwd = v; this.surf = 0; this.gl = 0; this.landing = null; this.take = null; this.tick = 0; this.limiter = false;
     this.events.length = 0;
@@ -99,6 +99,8 @@ export class Bike {
 
   /** in: throttle 0..1, brake 0..1, rear 0..1, steer -1..1 (right +), lean -1..1 (back +), spin -1..1, preload bool, trick 0..1 */
   step(dt, I) {
+    // a flip still held at touchdown only becomes wheelie input once the rider lets go
+    if (this.hold && this.settle <= 0 && Math.abs(I.lean) < 0.2) this.hold = false; const gLean = this.hold && this.assist ? 0 : I.lean;
     const S = SPEC, b = this.b, F = this.F, R = this.R, vel = this.vel;
     this.thr += (I.throttle - this.thr) * Math.min(1, dt * 14);
     const prevC = [b.Y[0] * S.com[1], b.Y[1] * S.com[1], b.Y[2] * S.com[1]];
@@ -139,7 +141,7 @@ export class Bike {
     // Traction / wheelie control in the rider's right wrist: rolls off as the bike nears its balance point.
     const slope = Math.asin(cl(-(gn[0] * hf[0] + gn[2] * hf[2]), -1, 1)), rel = wrap(this.th - slope);
     this.rel = rel;
-    if (R.on && !F.on && this.assist) { const lim = I.lean > 0.3 ? 0.72 : 0.42; Tw *= cl(1 - (rel - lim * 0.72) / (lim * 0.36) - Math.max(0, this.dth) * 0.22, 0, 1); }
+    if (R.on && !F.on && this.assist) { const lim = gLean > 0.3 ? 0.72 : 0.42; Tw *= cl(1 - (rel - lim * 0.72) / (lim * 0.36) - Math.max(0, this.dth) * 0.22, 0, 1); }
     const Iw = 0.55 + 0.0042 * ratio * ratio;
     const rb = Math.max(I.rear, I.brake * 0.55), brakeT = rb * 620;
     // rear tyre
@@ -181,9 +183,9 @@ export class Bike {
       this.dps = 0;
       // rider weight; arms and legs soak up the first moments after a landing
       if (this.settle > 0) { this.settle -= dt; if (this.assist) this.dth -= (this.dth * 9 + rel * 22) * dt; }
-      else this.dth += I.lean * 285 / S.Ip * dt * (nOn === 2 ? 1 : 0.8);
+      else this.dth += gLean * 285 / S.Ip * dt * (nOn === 2 ? 1 : 0.8);
       this.dth -= this.dth * (nOn === 2 ? 1.1 : 1.6) * dt;
-      if (R.on && !F.on && this.assist) { const bal = I.lean > 0.3 ? 0.60 : 0.30; if (rel > bal - 0.25) this.dth += cl((bal - rel) * 26 - this.dth * 7.5, -30, I.lean > 0.3 && sp > 2.5 ? 5 : 0) * dt; }
+      if (R.on && !F.on && this.assist) { const bal = gLean > 0.3 ? 0.60 : 0.30; if (rel > bal - 0.25) this.dth += cl((bal - rel) * 26 - this.dth * 7.5, -30, gLean > 0.3 && sp > 2.5 ? 5 : 0) * dt; }
       if (F.on && !R.on && this.assist) this.dth += Math.max(0, -rel - 0.12) * 60 * dt;
       // preload: squat into the suspension and release for extra height
       if (I.preload) { this.preload = Math.min(1, this.preload + dt * 3.2); const p = this.preload * 900; this.vel[1] -= p / S.mass * dt; }
@@ -202,7 +204,12 @@ export class Bike {
       if (nOn === 0) {
         // pitch: rider torque on the bars and pegs, plus the gyroscopic kick of gas and rear brake
         this.dth += (R.w - w0) * 0.62 * 0.35 / S.Ip * 6;
-        if (Math.abs(I.lean) > 0.12) { const t = I.lean * 5.5; this.dth += (t - this.dth) * Math.min(1, dt * 3.1); }
+        if (Math.abs(I.lean) > 0.12) {
+          let t = I.lean * 5.5, k = 3.1;
+          if (this.assist && Math.abs(I.lean) > 0.6 && this.landing && lt < 1.7) { // spot the landing: pace the rotation so it comes round on touchdown
+            const n = this.landing.n, sl = Math.asin(cl(-(n[0] * hf[0] + n[2] * hf[2]), -1, 1)), s = Math.sign(I.lean); const rem = (((sl + 0.04 - this.th) * s) % TAU + TAU) % TAU, T = Math.max(lt - 0.05, 0.05);
+            if (lt < 0.6 && rem > TAU - 0.9) t = s * (rem - TAU) * 3; else { let w = rem / T; const w2 = (rem + TAU) / T; if (w2 < 7.2) w = w2; if (w > 2.2 && w < 8.5) { t = s * w; k = 6; } else if (w <= 2.2 && lt < 0.6) { t = s * w; k = 6; } } }
+          this.dth += (t - this.dth) * Math.min(1, dt * k); }
         else if (this.assist) {
           const hv = Math.hypot(vel[0], vel[2]); let want = Math.atan2(vel[1], Math.max(hv, 4)) * 0.62;
           if (this.landing && lt < 1.1) { const n = this.landing.n, sl = Math.asin(cl(-(n[0] * hf[0] + n[2] * hf[2]), -1, 1)); want += (sl + 0.05 - want) * cl((1.1 - lt) / 0.7, 0, 1); }
@@ -252,7 +259,7 @@ export class Bike {
     if (pe > 1.12) return this.crash('Looped out', vn); if (pe < -0.98) return this.crash('Over the bars', vn);
     if (Math.abs(this.ph) > 1.0) return this.crash('Landed sideways', vn); if (flat > 0.98) return this.crash('Landed crossed up', vn);
     if (vn > 15.5) return this.crash('Cased it hard', vn);
-    this.dth = this.assist ? cl(this.dth * 0.35, -0.9, 0.9) : cl(this.dth, -2.2, 2.2); this.dh *= 0.3; this.settle = 0.35;
+    this.dth = this.assist ? cl(this.dth * 0.35, -0.9, 0.9) : cl(this.dth, -2.2, 2.2); this.dh *= 0.3; this.settle = 0.35; this.hold = true;
   }
   crash(why, v) { if (this.crashed) return; this.crashed = true; this.emit('crash', { why, v }); }
 }

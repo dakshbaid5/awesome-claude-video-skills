@@ -59,7 +59,7 @@ export class Rider {
     else if (/skin/i.test(n)) set({ roughness: 0.55, metalness: 0 });
     else if (/helmet/i.test(n)) set({ roughness: 0.22, metalness: 0 });
     else set({ metalness: 0, roughness: /boot/i.test(n) ? 0.48 : 0.82 });
-    if (m.map) { m.map.anisotropy = 12; }
+    if (m.roughnessMap) m.roughness = 1; for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 12;
     dusty(m, { base: /boot/i.test(n) ? 0.12 : 0.0, key: 'rider' + n + col, ao: col }); m.needsUpdate = true;
   }
   setWorld(n, q) { const b = this.B[n]; if (!b) return; const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); b.quaternion.copy(pq.multiply(q)); b.updateMatrixWorld(true); }

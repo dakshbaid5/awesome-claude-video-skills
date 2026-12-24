@@ -48,12 +48,20 @@ const T_VMAIN = /* glsl */`
   transformed = vec3(wp.x, h - position.y * uCell * 1.5, wp.y); }
 `;
 const T_FHEAD = /* glsl */`
+uniform highp sampler2D uRut; uniform float uFine;
 uniform sampler2D uSNear, uSFar, uFarMaps, tSandD, tSandN, tStonyD, tStonyN, tDirtD, tDirtN, tCliffD, tCliffN;
 vec3 gN; float gR; vec3 tNor;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vno(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-vec4 two(sampler2D t, vec2 uv, float far){ vec4 a = texture2D(t, uv); vec4 b = texture2D(t, uv.yx * 0.173 + 0.37); return mix(a, vec4(mix(a.rgb, b.rgb, 0.55), a.a), far); }
+vec4 two(sampler2D t, vec2 uv, float far){ vec4 a = texture2D(t, uv); vec4 b = texture2D(t, mat2(0.788, 0.616, -0.616, 0.788) * uv * 0.173 + 0.37); return mix(a, vec4(mix(a.rgb, b.rgb, 0.72), a.a), far); }
 vec3 unN(vec3 s){ vec2 n = s.xy * 2.0 - 1.0; return vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))); }
+// Lateral and along-track coordinates, bilinear, with the lateral gradient for groove normals.
+vec4 lane(vec2 p){ vec2 u = p + 511.5; ivec2 i = ivec2(floor(u)); if (i.x < 0 || i.y < 0 || i.x > 1022 || i.y > 1022) return vec4(99.0, 0.0, 1.0, 0.0); vec2 f = fract(u);
+  vec2 a = texelFetch(uRut, i, 0).rg, b = texelFetch(uRut, i + ivec2(1,0), 0).rg, c = texelFetch(uRut, i + ivec2(0,1), 0).rg, d = texelFetch(uRut, i + ivec2(1,1), 0).rg;
+  if (max(max(a.x, b.x), max(c.x, d.x)) > 50.0 || abs(a.y - d.y) > 4.0 || abs(b.y - c.y) > 4.0) return vec4(99.0, 0.0, 1.0, 0.0);
+  vec2 g = vec2(mix(b.x - a.x, d.x - c.x, f.y), mix(c.x - a.x, d.x - b.x, f.x)); return vec4(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), g / max(length(g), 1e-3)); }
+float groove(float l, float a){ float w = (vno(vec2(a * 0.045, 7.0)) - 0.5) * 2.4 + (vno(vec2(a * 0.16, 17.0)) - 0.5) * 0.5; float x = l + w; float n = vno(vec2(x * 3.1, a * 0.030)), m = vno(vec2(x * 7.7 + 31.0, a * 0.055)); float r = 1.0 - smoothstep(0.0, 0.20, abs(n - 0.5)), s = 1.0 - smoothstep(0.0, 0.24, abs(m - 0.5)); return -(r * 0.75 + s * 0.40) + 0.35 * smoothstep(0.16, 0.42, abs(n - 0.5)); }
+float swirl(vec2 p, float s){ float n = vno(p * 0.055 + s) * 5.0 + vno(p * 0.17 + s * 3.1) * 0.7; vec2 g = vec2(dFdx(n), dFdy(n)); float e = 0.35; float nx = vno((p + vec2(e, 0.0)) * 0.055 + s) * 5.0 + vno((p + vec2(e, 0.0)) * 0.17 + s * 3.1) * 0.7 - n, ny = vno((p + vec2(0.0, e)) * 0.055 + s) * 5.0 + vno((p + vec2(0.0, e)) * 0.17 + s * 3.1) * 0.7 - n; float k = length(vec2(nx, ny)) / e; return abs(fract(n) - 0.5) / max(k, 0.02); }
 void ground(out vec3 alb){
   vec3 wp = vWP; float dist = distance(wp, cameraPosition);
   vec2 uvN = wp.xz / 1024.0 + 0.5, uvF = wp.xz / 8192.0 + 0.5;
@@ -65,12 +73,29 @@ void ground(out vec3 alb){
   float trk = nw > 0.0 ? texture2D(uMaps, uvN).r * nw : 0.0;
   float n1 = vno(wp.xz * 0.035), n2 = vno(wp.xz * 0.21), n3 = vno(wp.xz * 0.9), big = vno(wp.xz * 0.006);
   float far = smoothstep(14.0, 90.0, dist);
-  vec2 g = wp.xz;
-  vec4 sd = two(tSandD, g / 2.6, far), st = two(tStonyD, g / 3.4 + 0.3, far), dt = two(tDirtD, g / 3.0, far);
+  vec2 g = wp.xz; vec2 gx = dFdx(g), gy2 = dFdy(g); float rut = 0.0, rutW = 0.0, micro = 1.0; vec3 rutN = vec3(0.0);
   float steep = 1.0 - N.y;
   float wCl = smoothstep(0.16, 0.34, steep + (n2 - 0.5) * 0.09) * (1.0 - trk);
   float wSt = smoothstep(0.42, 0.68, n1 * 0.72 + n2 * 0.28 + steep * 1.6) * (1.0 - trk) ;
   float wSa = (1.0 - wSt) * (1.0 - trk), wDt = trk;
+  if (trk > 0.02 && dist < 170.0) {
+    vec4 ln = lane(wp.xz); float wd = ln.y > 2500.0 ? 1.9 : 3.0; rutW = exp(-pow(abs(ln.x) / wd, 3.0)) * trk * smoothstep(170.0, 90.0, dist);
+    if (rutW > 0.01) { float e = max(0.035, dist * 0.0016), a0 = groove(ln.x - e, ln.y), a1 = groove(ln.x + e, ln.y); rut = groove(ln.x, ln.y) * rutW; float sl2 = (a1 - a0) / (2.0 * e) * 0.050 * rutW; rutN = vec3(ln.z, 0.0, ln.w) * clamp(sl2, -0.9, 0.9);
+      if (dist < 9.0) { float kn = smoothstep(0.35, 0.65, abs(fract(ln.y * 9.0 + floor(ln.x * 14.0) * 0.5) - 0.5) * 2.0); rut += (kn - 0.5) * 0.35 * smoothstep(-0.15, -0.5, rut) * smoothstep(9.0, 4.0, dist); } }
+    if (dist < 70.0) { float s1 = min(swirl(wp.xz, 3.0), swirl(wp.xz * 1.13, 11.0)); float k = smoothstep(0.075, 0.045, s1) * smoothstep(70.0, 30.0, dist) * trk * 0.5; rut -= k * (1.0 - rutW * 0.7); }
+  }
+  // parallax and self-shadowing of the ground relief, near the camera only
+  float fine = uFine * smoothstep(15.0, 7.0, dist) * (1.0 - wCl);
+  if (fine > 0.01) {
+    vec3 V = normalize(cameraPosition - wp), S = uSunDir; float vn = max(dot(V, N), 0.22), sn = max(dot(S, N), 0.14); vec2 vt = -(V.xz - N.xz * vn) / vn, st2 = (S.xz - N.xz * sn) / sn; const float DEP = 0.042; vec3 ww = vec3(wSa, wSt, wDt); ww /= dot(ww, vec3(1.0)) + 1e-4;
+    float lodB = log2(max(max(length(gx), length(gy2)) * 0.45, 1e-6) * float(textureSize(tDirtD, 0).x) / 3.0);
+    #define HG(p) (ww.x * textureLod(tSandD, (p) / 2.6, lodB).a * 0.7 + ww.y * textureLod(tStonyD, (p) / 3.4 + 0.3, lodB).a + ww.z * textureLod(tDirtD, (p) / 3.0, lodB).a * 0.8)
+    vec2 stp = vt * DEP * fine / 9.0, q = g; float hr = 1.0, hq = HG(q); for (int i = 0; i < 9; i++) { if (hq >= hr) break; hr -= 1.0 / 9.0; q += stp; hq = HG(q); }
+    vec2 qp = q - stp; float a0 = hq - hr, b0 = hr + 1.0 / 9.0 - HG(qp); q = mix(q, qp, clamp(a0 / max(a0 + b0, 1e-3), 0.0, 1.0)); g = q; float h0 = HG(q), occ = 0.0;
+    for (int i = 1; i <= 7; i++) { float t = float(i) / 7.0; t *= t; float hs = HG(q + st2 * DEP * t * 0.62); occ = max(occ, (hs - h0 - t * 0.62) * (1.6 - t) * 5.5); }
+    micro = 1.0 - clamp(occ, 0.0, 0.92) * fine;
+  }
+  vec4 sd = two(tSandD, g / 2.6, far), st = two(tStonyD, g / 3.4 + 0.3, far), dt = two(tDirtD, g / 3.0, far);
   // height blend
   vec4 w = vec4(wSa * (1.0 - wCl), wSt * (1.0 - wCl), wDt, wCl);
   vec4 cx = vec4(0.0), cz = vec4(0.0); vec3 cn = vec3(0.0, 0.0, 1.0); vec4 cl = vec4(0.5); vec3 bw = pow(abs(N), vec3(4.0)); bw /= bw.x + bw.z + 1e-4;
@@ -79,16 +104,17 @@ void ground(out vec3 alb){
   vec4 b = max(hh - mx, 0.0) * step(0.004, w); b /= dot(b, vec4(1.0)) + 1e-4;
   alb = sd.rgb * b.x + st.rgb * b.y + dt.rgb * b.z + cl.rgb * b.w;
   // large-scale colour drift keeps the desert from tiling
-  vec3 red = vec3(1.16, 0.90, 0.74), pale = vec3(1.05, 1.0, 0.92);
+  vec3 red = vec3(1.10, 0.86, 0.72), pale = vec3(1.20, 1.10, 0.98);
   alb *= mix(red, pale, smoothstep(0.25, 0.8, big * 0.6 + n1 * 0.4)) * (0.82 + 0.36 * mix(n2, n3, 0.35));
-  alb *= mix(vec3(1.0), vec3(0.80, 0.72, 0.66), trk * (0.55 + 0.45 * n2));
+  { float damp = smoothstep(0.40, 0.72, n1 * 0.55 + n2 * 0.30 + rutW * 0.30); alb *= mix(vec3(1.0), mix(vec3(0.98, 0.90, 0.84), vec3(0.62, 0.52, 0.47), damp), trk); alb *= 1.0 + clamp(rut, -1.0, 0.5) * vec3(0.40, 0.42, 0.44); gBakedSun *= micro; gBakedAO *= 1.0 + clamp(rut, -1.0, 0.0) * 0.35; }
   if (wCl > 0.01) { float band = vno(vec2(wp.y * 0.55 + n1 * 3.0, 3.0)); alb *= mix(1.0, 0.72 + 0.55 * band, b.w); }
   // detail normals
-  float dn = 1.0 - smoothstep(60.0, 220.0, dist);
-  vec3 a1 = texture2D(tSandN, g / 2.6).rgb * b.x + texture2D(tStonyN, g / 3.4 + 0.3).rgb * b.y + texture2D(tDirtN, g / 3.0).rgb * b.z + vec3(0.5, 0.5, 0.9) * b.w;
+  float dn = 1.0 - smoothstep(22.0, 130.0, dist);
+  float fn = smoothstep(8.0, 40.0, dist) * 0.6; mat2 RN = mat2(0.788, 0.616, -0.616, 0.788); vec2 gr = RN * g;
+  vec3 a1 = mix(texture2D(tSandN, g / 2.6).rgb, texture2D(tSandN, gr / 9.1).rgb, fn) * b.x + mix(texture2D(tStonyN, g / 3.4 + 0.3).rgb, texture2D(tStonyN, gr / 11.0).rgb, fn) * b.y + mix(texture2D(tDirtN, g / 3.0).rgb, texture2D(tDirtN, gr / 10.3).rgb, fn) * b.z + vec3(0.5, 0.5, 0.9) * b.w;
   vec3 d = unN(a1); gR = a1.b;
   vec3 Tn = normalize(vec3(1.0, sl.x, 0.0)), Bn = normalize(vec3(0.0, sl.y, 1.0));
-  tNor = normalize(N * d.z + (Tn * d.x - Bn * d.y) * dn * 1.15);
+  tNor = normalize(N * d.z + (Tn * d.x - Bn * d.y) * dn * 1.2 - rutN); gR -= trk * 0.10 * smoothstep(0.5, 0.75, n1 * 0.6 + n2 * 0.4);
   if (wCl > 0.01) {
     vec3 px = texture2D(tCliffN, wp.zy / 7.0).rgb, pz = texture2D(tCliffN, wp.xy / 7.0).rgb; vec3 ex = unN(px), ez = unN(pz);
     vec3 cN = normalize(N + (vec3(0.0, ex.y, ex.x) * bw.x + vec3(ez.x, ez.y, 0.0) * bw.z) * 1.1);
@@ -130,6 +156,7 @@ export class World {
       uHFar: { value: dataTex(f.far, 1024, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter) },
       uSNear: { value: slopeTex(f.near, 2048, 0.5) }, uSFar: { value: slopeTex(f.far, 1024, 8) },
     };
+    u.uRut = { value: this.lanes() }; U.uFine.value = t.fine ? 1 : 0;
     names.forEach((n, i) => { const K = 't' + n[0].toUpperCase() + n.slice(1); u[K + 'D'] = { value: maps[i * 2] }; u[K + 'N'] = { value: maps[i * 2 + 1] }; });
     const half = t.tex === '1k' ? 64 : 96, levels = t.tex === '1k' ? 9 : 8; this.rings = []; this.half = half;
     const g0 = ringGeometry(half, 0), g1 = ringGeometry(half, half / 2 - 1);
@@ -145,6 +172,15 @@ export class World {
     }
     await Promise.all([this.buildInstances(), this.buildCourse()]);
     this.buildSky();
+  }
+  /** Lateral offset and distance along the riding line, one metre per texel: drives tyre ruts. */
+  lanes() {
+    const N = 1024, o = new Float32Array(N * N * 2), best = new Float32Array(N * N).fill(1e9); for (let i = 0; i < N * N; i++) o[i * 2] = 99;
+    const T = this.field.info.track; let s = 0;
+    for (let k = 0; k < T.length; k++) { const a = T[k], b = T[(k + 1) % T.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L > 6 || L < 1e-3) { s += L; continue; } const R = 9, x0 = Math.floor(Math.min(a[0], b[0]) - R + 511.5), x1 = Math.ceil(Math.max(a[0], b[0]) + R + 511.5), z0 = Math.floor(Math.min(a[1], b[1]) - R + 511.5), z1 = Math.ceil(Math.max(a[1], b[1]) + R + 511.5);
+      for (let j = Math.max(0, z0); j <= Math.min(N - 1, z1); j++) for (let i = Math.max(0, x0); i <= Math.min(N - 1, x1); i++) { const px = i - 511.5 - a[0], pz = j - 511.5 - a[1], t = clamp((px * dx + pz * dz) / (L * L), 0, 1), ex = px - dx * t, ez = pz - dz * t, d = Math.hypot(ex, ez), c = j * N + i; if (d < best[c]) { best[c] = d; o[c * 2] = (px * dz - pz * dx) / L; o[c * 2 + 1] = s + t * L; } } s += L; }
+    for (let j = 460; j < 560; j++) for (let i = 420; i < 600; i++) { const x = i - 511.5, z = j - 511.5; if (Math.abs(x + 5) > 78 || Math.abs(z - 8) > 34 && z < -44) continue; let l = 99; for (const q of [-34, -8, 40]) if (Math.abs(z - q) < Math.abs(l)) l = z - q; const c = j * N + i; if (Math.abs(l) < 7 && best[c] > 7) { o[c * 2] = l; o[c * 2 + 1] = 3000 + x + (Math.abs(z + 34) < 8 ? 0 : z > 20 ? 700 : 350); } }
+    return dataTex(o, N, THREE.RGFormat, THREE.FloatType, THREE.NearestFilter);
   }
   /** Swap in the 4K sets one at a time once play has started. */
   async stream4k(onStep) {
@@ -165,10 +201,10 @@ export class World {
       fragmentShader: `varying vec3 vD; uniform sampler2D tSky; uniform vec3 uSun, uDisc, uGround, uHaze, uHazeSun; uniform float uSunU, uGain, uEnv;
         void main(){ vec3 d = normalize(vD); float az = atan(d.z, d.x) - atan(uSun.z, uSun.x); float el = asin(clamp(d.y, -1.0, 1.0)) * 57.29578;
           float u = fract(uSunU + az / 6.2831853); float v = clamp((90.0 - el) / 94.0, 0.001, 0.999);
-          float du = dFdx(u); vec3 c = texture2D(tSky, vec2(u, v), abs(du) > 0.5 ? -8.0 : 0.0).rgb; c = 8.0 * pow(c, vec3(2.4)) * uGain;
+          vec2 gx = dFdx(vec2(u, v)), gy = dFdy(vec2(u, v)); gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5); vec3 c = textureGrad(tSky, vec2(u, v), gx, gy).rgb; c = 8.0 * pow(c, vec3(2.4)) * uGain;
           float s = max(dot(d, uSun), 0.0);
           vec3 hz = mix(uHaze, uHazeSun, 0.18 * s + 0.82 * pow(s, 9.0));
-          c = mix(c, hz, exp(-max(el, 0.0) * 0.55) * 0.72);
+          c = mix(c, hz, exp(-max(el, 0.0) * 0.50) * 0.55);
           c += uDisc * smoothstep(0.99990, 0.99997, s) + uDisc * 0.010 * pow(s, 900.0);
           if (d.y < 0.0) c = mix(hz, uGround, uEnv * smoothstep(0.0, 0.10, -d.y));
           gl_FragColor = vec4(min(c, vec3(60.0)), 1.0); }`,
@@ -185,7 +221,7 @@ export class World {
     const [el, az] = this.field.info.sun[name], e = el * Math.PI / 180;
     U.uSunDir.value.set(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e)); U.uTOD.value.set(name === 'golden' ? 1 : 0, name === 'golden' ? 0 : 1);
     U.uHaze.value.setRGB(...T.haze); U.uHazeSun.value.setRGB(...T.hazeSun); U.uFog.value = T.fog;
-    const s = this.skyU; s.tSky.value = this.skies[name]; s.uSunU.value = name === 'golden' ? 0.638 : 0.595; s.uGain.value = T.skyGain; s.uDisc.value.set(...T.disc);
+    const s = this.skyU; s.tSky.value = this.skies[name]; s.uSunU.value = name === 'golden' ? 0.59985 : 0.595; s.uGain.value = T.skyGain; s.uDisc.value.set(...T.disc);
     this.sun.color.setRGB(...T.sun); this.sun.intensity = T.sunI;
     if (!this.envs[name]) {
       const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(), d = new THREE.Mesh(this.sky.geometry, this.sky.material); d.scale.setScalar(50); sc.add(d); d.frustumCulled = false;
@@ -193,8 +229,16 @@ export class World {
       s.uGround.value.setRGB(...(name === 'golden' ? [0.34, 0.17, 0.085] : [0.62, 0.36, 0.22]));
       this.envs[name] = pm.fromScene(sc, 0, 0.1, 100).texture; s.uEnv.value = 0; s.uDisc.value.copy(disc);
     }
-    this.scene.environment = this.envs[name]; this.scene.environmentIntensity = T.env;
+    this.scene.environment = this.envs[name]; this.scene.environmentIntensity = T.env; this.bakeStatic();
     this.lastCell = null;
+  }
+
+  /** Long shadows of everything that never moves (ramps, venue, flags), rendered once per time of day. */
+  bakeStatic() {
+    const d = U.uSunDir.value, c = new THREE.OrthographicCamera(); c.layers.set(1); const golden = this.timeName === 'golden', w = 96, h = golden ? 48 : 84; Object.assign(c, { left: -w, right: w, top: h, bottom: -h, near: 1, far: 420 }); c.position.set(-5, 2, 10).addScaledVector(d, 210); c.lookAt(-5, 2, 10); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    if (!this.sRT) { const S = this.tier.tex === '1k' ? 2048 : 4096, dt = new THREE.DepthTexture(S, S); dt.compareFunction = THREE.LessEqualCompare; dt.magFilter = dt.minFilter = THREE.LinearFilter; this.sRT = new THREE.WebGLRenderTarget(S, S, { depthTexture: dt, depthBuffer: true, generateMipmaps: false }); this.sMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); }
+    const R = this.renderer, old = this.scene.overrideMaterial, env = this.scene.environment, sh = R.shadowMap.autoUpdate; U.uVOn.value = 0; this.scene.overrideMaterial = this.sMat; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.sRT); R.clear(); R.render(this.scene, c); R.setRenderTarget(null); this.scene.overrideMaterial = old; R.shadowMap.autoUpdate = sh;
+    U.uVS.value = this.sRT.depthTexture; U.uVM.value.makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); U.uVOn.value = 1;
   }
 
   // ---------------------------------------------------------------- instances
@@ -341,10 +385,10 @@ export class World {
     const put = (n, x, z, yaw, s = 1, dy = 0, tilt = 0) => props[n].push([x, gy(x, z) + dy, z, s, yaw, tilt, 0]);
     const R = rng(77);
     for (let i = 0; i < 26; i++) { put(i % 3 ? 'barrier_a' : 'barrier_b', -70 + i * 5.4 + R() * 0.3, 71 + R() * 0.25, R() * 0.05); }
-    for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) { const x = -30.5 + i * 0.66; put('tyre', x + R() * 0.05, -21 + R() * 0.05, R() * 6, 1, 0.0 + k * 0.24); }
-    for (const r of f.ramps) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) put('tyre', r.x - r.len - 0.2, r.z + s * (r.w / 2 + 0.7), R() * 6, 1, k * 0.24);
+    for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) { const x = -30.5 + i * 0.66; put('tyre', x + R() * 0.05, -21 + R() * 0.05, R() * 6, 1, 0.085 + k * 0.17, Math.PI / 2); }
+    for (const r of f.ramps) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) put('tyre', r.x - r.len - 0.2, r.z + s * (r.w / 2 + 0.7), R() * 6, 1, 0.085 + k * 0.17, Math.PI / 2);
     // tyre stacks mark the inside of tight corners
-    for (let i = 20; i < T.length - 14; i += 7) { const p = T[i - 6], c = T[i], n = T[i + 6]; const d0 = Math.atan2(c[0] - p[0], c[1] - p[1]), d1 = Math.atan2(n[0] - c[0], n[1] - c[1]); let k = d1 - d0; k = Math.atan2(Math.sin(k), Math.cos(k)); if (Math.abs(k) < 0.42) continue; const sg = Math.sign(k), nx = Math.cos(d1), nz = -Math.sin(d1); for (let h = 0; h < 2; h++) put('tyre', c[0] + nx * sg * 5.6, c[1] + nz * sg * 5.6, R() * 6, 1, h * 0.24); }
+    for (let i = 20; i < T.length - 14; i += 7) { const p = T[i - 6], c = T[i], n = T[i + 6]; const d0 = Math.atan2(c[0] - p[0], c[1] - p[1]), d1 = Math.atan2(n[0] - c[0], n[1] - c[1]); let k = d1 - d0; k = Math.atan2(Math.sin(k), Math.cos(k)); if (Math.abs(k) < 0.42) continue; const sg = Math.sign(k), nx = Math.cos(d1), nz = -Math.sin(d1); for (let h = 0; h < 3; h++) put('tyre', c[0] + nx * sg * 5.6, c[1] + nz * sg * 5.6, R() * 6, 1, 0.085 + h * 0.17, Math.PI / 2); }
     const fl = [[-82, -52, 0.8], [68, -50, -0.7], [-84, 68, 2.3], [66, 66, -2.4]];
     for (const [x, z, yw] of fl) put('floodlight', x, z, yw, 1);
     this.lods ||= [];
@@ -357,7 +401,7 @@ export class World {
     };
     this.pendingProps = wait;
     this.buildBanners(pl, pr, top, dir, tube, box, gy);
-    for (const k in parts) { const g = mergeGeometries(parts[k]); if (k === 'deck' || k === 'steel' || k === 'rust') { /* tangent frame comes from derivatives */ } const m = new THREE.Mesh(g, M[k]); m.castShadow = m.receiveShadow = true; this.scene.add(m); }
+    for (const k in parts) { const g = mergeGeometries(parts[k]); if (k === 'deck' || k === 'steel' || k === 'rust') { /* tangent frame comes from derivatives */ } const m = new THREE.Mesh(g, M[k]); m.castShadow = m.receiveShadow = true; m.layers.enable(1); this.scene.add(m); }
   }
   buildBanners(pl, pr, top, dir, tube, box, gy) {
     const cv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 12; return t; };

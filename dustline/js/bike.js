@@ -68,9 +68,26 @@ export class BikeModel {
     }
     // grips: hand targets, relative to the bars
     this.grip = { L: new THREE.Vector3(0.292, 1.147, 0.252).sub(new THREE.Vector3(...PIV.steer)), R: new THREE.Vector3(-0.292, 1.147, 0.252).sub(new THREE.Vector3(...PIV.steer)) };
-    this.buildShock(); this.buildChain(); this.buildSmall();
+    this.buildFork(); this.buildShock(); this.buildChain(); this.buildSmall();
   }
   m(o, base = 0, key = 'x') { return dusty(new THREE.MeshStandardMaterial(o), { base, key: 'n' + key, ao: false }); }
+  /** Upside-down fork: anodised outer tubes in the clamps, hard-chromed inner legs that travel with the wheel. */
+  buildFork() {
+    const ax = this.axis, fw = new THREE.Vector3(0, 0.509, 0.861), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax), OFF = -0.014, X = 0.0925;
+    const dlc = this.m({ color: 0x8d939b, metalness: 1, roughness: 0.07 }), outer = this.m({ color: 0x0c2fb4, metalness: 0.92, roughness: 0.30 }), black = this.m({ color: 0x16181c, metalness: 0.5, roughness: 0.45 }), alu = this.m({ color: 0x9da2a8, metalness: 1, roughness: 0.38 }), gold = this.m({ color: 0xd9a33c, metalness: 1, roughness: 0.25 }), gum = this.m({ color: 0x0d0d0f, roughness: 0.8 });
+    const part = (g, m, p, s, x, off = OFF, base = null) => { const o = new THREE.Mesh(g, m); o.quaternion.copy(q); o.position.copy(ax).multiplyScalar(s).addScaledVector(fw, off); o.position.x = x; if (base) o.position.sub(base); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+    const C = (r0, r1, h, n = 36) => new THREE.CylinderGeometry(r0, r1, h, n), S0 = this.fork0.clone().negate();
+    for (const s of [-1, 1]) {
+      part(C(0.0222, 0.0222, 0.62), dlc, this.g.forkLower, 0.33, s * X); part(C(0.027, 0.029, 0.05), alu, this.g.forkLower, 0.035, s * X);
+      const up = (g, m, h, off = OFF) => part(g, m, this.g.steer, h, s * X, off, S0);
+      up(C(0.0292, 0.0292, 0.20), outer, 0.535); up(C(0.0315, 0.0315, 0.05), outer, 0.635); up(C(0.0300, 0.0300, 0.30), outer, 0.80); up(C(0.0310, 0.0300, 0.022), black, 0.432); up(C(0.0262, 0.0290, 0.012), gum, 0.418); up(C(0.0285, 0.0300, 0.014), gold, 0.957); up(C(0.010, 0.012, 0.012, 12), black, 0.969);
+      up(C(0.0296, 0.0296, 0.004), alu, 0.58);
+    }
+    const clamp3 = (h, th, dep, m) => { const sh = new THREE.Shape(), r = 0.043; sh.absarc(X, 0, r, -Math.PI / 2, Math.PI / 2); sh.quadraticCurveTo(0.02, dep, 0, dep * 0.8); sh.quadraticCurveTo(-0.02, dep, -X, r); sh.absarc(-X, 0, r, Math.PI / 2, Math.PI * 1.5); sh.quadraticCurveTo(0, -dep * 0.7, X, -r); const g = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2, curveSegments: 20 }); g.translate(0, 0, -th / 2); g.rotateX(-Math.PI / 2); part(g, m, this.g.steer, h, 0, OFF, S0); };
+    clamp3(0.655, 0.034, 0.05, alu); clamp3(0.925, 0.026, 0.05, alu);
+    // braided brake line from the bars down the left leg
+    const P = (h, x, off) => ax.clone().multiplyScalar(h).addScaledVector(fw, off).setX(x).sub(S0), hose = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([P(1.02, -0.20, 0.02), P(1.03, -0.08, 0.085), P(0.90, 0.02, 0.075), P(0.72, 0.075, 0.050), P(0.55, 0.128, 0.022), P(0.44, 0.130, 0.012)]), 60, 0.0036, 8); const hm = new THREE.Mesh(hose, gum); hm.castShadow = true; this.g.steer.add(hm);
+  }
   buildShock() {
     const steel = this.m({ color: 0xd7dade, metalness: 1, roughness: 0.12 }), body = this.m({ color: 0x2a2d33, metalness: 0.9, roughness: 0.3 }), gold = this.m({ color: 0xd9a33c, metalness: 1, roughness: 0.25 }), spring = this.m({ color: 0xd4ff12, metalness: 0.1, roughness: 0.32 });
     const cyl = (r0, r1, h, y, m, p) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 28), m); o.position.y = y; o.castShadow = o.receiveShadow = true; p.add(o); return o; };
