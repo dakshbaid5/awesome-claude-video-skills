@@ -133,7 +133,7 @@ export function patch(mat, opts = {}) {
 const progress = { done: 0, total: 1, cb: null };
 export function onProgress(cb) { progress.cb = cb; }
 export function expect(n) { progress.total = n; }
-const tick = () => { progress.done++; progress.cb && progress.cb(clamp(progress.done / progress.total, 0, 1)); };
+export const tick = () => { progress.done++; progress.cb && progress.cb(clamp(progress.done / progress.total, 0, 1)); };
 
 export async function bitmap(url, flip = false) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);

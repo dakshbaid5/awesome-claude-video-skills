@@ -1,7 +1,7 @@
 // Terrain (GPU clipmap), sky, image-based light, instanced rocks and plants, ramps and course furniture.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
-import { A, U, TIMES, patch, texture, pixels, geometries, json, rng, clamp } from './shared.js';
+import { A, U, TIMES, patch, texture, pixels, bitmap, tick, geometries, json, rng, clamp } from './shared.js';
 import { Field } from './field.js';
 
 const unpack = (img, [min, range]) => {
@@ -32,6 +32,19 @@ export async function loadField() {
   return f;
 }
 
+/** Four square images in one mipmapped array texture, uploaded one at a time. */
+function layers(renderer, w, srgb, aniso) {
+  const g = renderer.getContext(), T = g.TEXTURE_2D_ARRAY, t = g.createTexture(), bind = () => renderer.state.bindTexture(T, t), x = g.getExtension('EXT_texture_filter_anisotropic');
+  bind(); g.texStorage3D(T, Math.floor(Math.log2(w)) + 1, srgb ? g.SRGB8_ALPHA8 : g.RGBA8, w, w, 4);
+  g.texParameteri(T, g.TEXTURE_WRAP_S, g.REPEAT); g.texParameteri(T, g.TEXTURE_WRAP_T, g.REPEAT); g.texParameteri(T, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(T, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
+  if (x) g.texParameterf(T, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, renderer.capabilities.getMaxAnisotropy()));
+  return {
+    tex: new THREE.ExternalTexture(t),
+    put(i, b) { bind(); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); g.texSubImage3D(T, 0, 0, 0, i, w, w, 1, g.RGBA, g.UNSIGNED_BYTE, b); b.close && b.close(); },
+    done() { bind(); g.generateMipmap(T); renderer.state.unbindTexture(); },
+  };
+}
+
 // ------------------------------------------------------------------ terrain
 const T_VHEAD = /* glsl */`
 uniform highp sampler2D uHNear, uHFar; uniform vec2 uOrigin; uniform float uCell, uHalf; varying float vNearW;
@@ -49,11 +62,13 @@ const T_VMAIN = /* glsl */`
 `;
 const T_FHEAD = /* glsl */`
 uniform highp sampler2D uRut; uniform float uFine;
-uniform sampler2D uSNear, uSFar, uFarMaps, tSandD, tSandN, tStonyD, tStonyN, tDirtD, tDirtN, tCliffD, tCliffN;
+uniform sampler2D uSNear, uSFar, uFarMaps;
+// sand, stony, dirt and cliff share two array textures: Direct3D allows a shader only 16 textures
+uniform highp sampler2DArray tGroundD, tGroundN;
 vec3 gN; float gR; vec3 tNor;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vno(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-vec4 two(sampler2D t, vec2 uv, float far){ vec4 a = texture2D(t, uv); vec4 b = texture2D(t, mat2(0.788, 0.616, -0.616, 0.788) * uv * 0.173 + 0.37); return mix(a, vec4(mix(a.rgb, b.rgb, 0.72), a.a), far); }
+vec4 two(float t, vec2 uv, float far){ vec4 a = texture(tGroundD, vec3(uv, t)); vec4 b = texture(tGroundD, vec3(mat2(0.788, 0.616, -0.616, 0.788) * uv * 0.173 + 0.37, t)); return mix(a, vec4(mix(a.rgb, b.rgb, 0.72), a.a), far); }
 vec3 unN(vec3 s){ vec2 n = s.xy * 2.0 - 1.0; return vec3(n, sqrt(max(0.0, 1.0 - dot(n, n)))); }
 // Lateral and along-track coordinates, bilinear, with the lateral gradient for groove normals.
 vec4 lane(vec2 p){ vec2 u = p + 511.5; ivec2 i = ivec2(floor(u)); if (i.x < 0 || i.y < 0 || i.x > 1022 || i.y > 1022) return vec4(99.0, 0.0, 1.0, 0.0); vec2 f = fract(u);
@@ -62,6 +77,18 @@ vec4 lane(vec2 p){ vec2 u = p + 511.5; ivec2 i = ivec2(floor(u)); if (i.x < 0 ||
   vec2 g = vec2(mix(b.x - a.x, d.x - c.x, f.y), mix(c.x - a.x, d.x - b.x, f.x)); return vec4(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), g / max(length(g), 1e-3)); }
 float groove(float l, float a){ float w = (vno(vec2(a * 0.045, 7.0)) - 0.5) * 2.4 + (vno(vec2(a * 0.16, 17.0)) - 0.5) * 0.5; float x = l + w; float n = vno(vec2(x * 3.1, a * 0.030)), m = vno(vec2(x * 7.7 + 31.0, a * 0.055)); float r = 1.0 - smoothstep(0.0, 0.20, abs(n - 0.5)), s = 1.0 - smoothstep(0.0, 0.24, abs(m - 0.5)); return -(r * 0.75 + s * 0.40) + 0.35 * smoothstep(0.16, 0.42, abs(n - 0.5)); }
 float swirl(vec2 p, float s){ float n = vno(p * 0.055 + s) * 5.0 + vno(p * 0.17 + s * 3.1) * 0.7; vec2 g = vec2(dFdx(n), dFdy(n)); float e = 0.35; float nx = vno((p + vec2(e, 0.0)) * 0.055 + s) * 5.0 + vno((p + vec2(e, 0.0)) * 0.17 + s * 3.1) * 0.7 - n, ny = vno((p + vec2(0.0, e)) * 0.055 + s) * 5.0 + vno((p + vec2(0.0, e)) * 0.17 + s * 3.1) * 0.7 - n; float k = length(vec2(nx, ny)) / e; return abs(fract(n) - 0.5) / max(k, 0.02); }
+#ifdef GROUND_LITE
+// plain blend of the same scans, for drivers that refuse the full ground
+void ground(out vec3 alb){
+  vec3 wp = vWP; vec2 uvN = wp.xz / 1024.0 + 0.5, uvF = wp.xz / 8192.0 + 0.5; float nw = smoothstep(511.0, 480.0, max(abs(wp.x), abs(wp.z)));
+  vec2 sl = mix(texture2D(uSFar, uvF).rg, texture2D(uSNear, uvN).rg, nw); vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)), fm = texture2D(uFarMaps, uvF).rgb;
+  gBakedAO = mix(fm.r, gBakedAO, nw); gBakedSun = uNight > 0.5 ? 1.0 : mix(dot(fm.gb, uTOD), gBakedSun, nw);
+  float trk = texture2D(uMaps, uvN).r * nw, n1 = vno(wp.xz * 0.035), cl = smoothstep(0.16, 0.34, 1.0 - N.y) * (1.0 - trk), st = smoothstep(0.42, 0.68, n1) * (1.0 - trk);
+  vec3 c = mix(mix(texture(tGroundD, vec3(wp.xz / 2.6, 0.0)).rgb, texture(tGroundD, vec3(wp.xz / 3.4, 1.0)).rgb, st), texture(tGroundD, vec3(wp.xz / 3.0, 2.0)).rgb, trk);
+  vec3 k = mix(texture(tGroundD, vec3(wp.xy / 7.0, 3.0)).rgb, texture(tGroundD, vec3(wp.zy / 7.0, 3.0)).rgb, step(abs(N.z), abs(N.x)));
+  alb = mix(c, k, cl) * mix(vec3(1.10, 0.86, 0.72), vec3(1.20, 1.10, 0.98), n1); tNor = N; gR = 0.8; gN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
+}
+#else
 void ground(out vec3 alb){
   vec3 wp = vWP; float dist = distance(wp, cameraPosition);
   vec2 uvN = wp.xz / 1024.0 + 0.5, uvF = wp.xz / 8192.0 + 0.5;
@@ -88,20 +115,20 @@ void ground(out vec3 alb){
   float fine = uFine * smoothstep(15.0, 7.0, dist) * (1.0 - wCl);
   if (fine > 0.01) {
     vec3 V = normalize(cameraPosition - wp), S = uNight > 0.5 ? normalize(floodAt(wp).xyz + vec3(-0.015, 0.02, 0.02)) : uSunDir; float vn = max(dot(V, N), 0.22), sn = max(dot(S, N), 0.14); vec2 vt = -(V.xz - N.xz * vn) / vn, st2 = (S.xz - N.xz * sn) / sn; const float DEP = 0.042; vec3 ww = vec3(wSa, wSt, wDt); ww /= dot(ww, vec3(1.0)) + 1e-4;
-    float lodB = log2(max(max(length(gx), length(gy2)) * 0.45, 1e-6) * float(textureSize(tDirtD, 0).x) / 3.0);
-    #define HG(p) (ww.x * textureLod(tSandD, (p) / 2.6, lodB).a * 0.7 + ww.y * textureLod(tStonyD, (p) / 3.4 + 0.3, lodB).a + ww.z * textureLod(tDirtD, (p) / 3.0, lodB).a * 0.8)
+    float lodB = log2(max(max(length(gx), length(gy2)) * 0.45, 1e-6) * float(textureSize(tGroundD, 0).x) / 3.0);
+    #define HG(p) (ww.x * textureLod(tGroundD, vec3((p) / 2.6, 0.0), lodB).a * 0.7 + ww.y * textureLod(tGroundD, vec3((p) / 3.4 + 0.3, 1.0), lodB).a + ww.z * textureLod(tGroundD, vec3((p) / 3.0, 2.0), lodB).a * 0.8)
     vec2 stp = vt * DEP * fine / 9.0, q = g; float hr = 1.0, hq = HG(q); for (int i = 0; i < 9; i++) { if (hq >= hr) break; hr -= 1.0 / 9.0; q += stp; hq = HG(q); }
     vec2 qp = q - stp; float a0 = hq - hr, b0 = hr + 1.0 / 9.0 - HG(qp); q = mix(q, qp, clamp(a0 / max(a0 + b0, 1e-3), 0.0, 1.0)); g = q; float h0 = HG(q), occ = 0.0;
     for (int i = 1; i <= 7; i++) { float t = float(i) / 7.0; t *= t; float hs = HG(q + st2 * DEP * t * 0.62); occ = max(occ, (hs - h0 - t * 0.62) * (1.6 - t) * 5.5); }
     micro = 1.0 - clamp(occ, 0.0, 0.92) * fine;
   }
-  vec4 sd = two(tSandD, g / 2.6, far), st = two(tStonyD, g / 3.4 + 0.3, far), dt = two(tDirtD, g / 3.0, far);
+  vec4 sd = two(0.0, g / 2.6, far), st = two(1.0, g / 3.4 + 0.3, far), dt = two(2.0, g / 3.0, far);
   // height blend
   vec4 w = vec4(wSa * (1.0 - wCl), wSt * (1.0 - wCl), wDt, wCl);
   vec4 cx = vec4(0.0), cz = vec4(0.0); vec3 cn = vec3(0.0, 0.0, 1.0); vec4 cl = vec4(0.5); vec3 bw = pow(abs(N), vec3(4.0)); bw /= bw.x + bw.z + 1e-4;
   // rock beds of uneven thickness: the height is stretched and squeezed before the scan is laid on, so the layers never repeat evenly
   float wy = wp.y + (vno(vec2(wp.y * 0.060, 7.0)) - 0.5) * 9.0 + (vno(vec2(wp.y * 0.021, 19.0)) - 0.5) * 16.0 + (n1 - 0.5) * 7.0;
-  if (wCl > 0.01) { cx = two(tCliffD, vec2(wp.z, wy) / 7.0, far * 0.6); cz = two(tCliffD, vec2(wp.x, wy) / 7.0, far * 0.6); cl = cx * bw.x + cz * bw.z; }
+  if (wCl > 0.01) { cx = two(3.0, vec2(wp.z, wy) / 7.0, far * 0.6); cz = two(3.0, vec2(wp.x, wy) / 7.0, far * 0.6); cl = cx * bw.x + cz * bw.z; }
   vec4 hh = vec4(sd.a * 0.6, st.a, dt.a * 0.85, cl.a) * 0.55 + w * 1.0; float mx = max(max(hh.x, hh.y), max(hh.z, hh.w)) - 0.16;
   vec4 b = max(hh - mx, 0.0) * step(0.004, w); b /= dot(b, vec4(1.0)) + 1e-4;
   alb = sd.rgb * b.x + st.rgb * b.y + dt.rgb * b.z + cl.rgb * b.w;
@@ -119,18 +146,19 @@ void ground(out vec3 alb){
   // detail normals
   float dn = 1.0 - smoothstep(22.0, 130.0, dist);
   float fn = smoothstep(8.0, 40.0, dist) * 0.6; mat2 RN = mat2(0.788, 0.616, -0.616, 0.788); vec2 gr = RN * g;
-  vec3 a1 = mix(texture2D(tSandN, g / 2.6).rgb, texture2D(tSandN, gr / 9.1).rgb, fn) * b.x + mix(texture2D(tStonyN, g / 3.4 + 0.3).rgb, texture2D(tStonyN, gr / 11.0).rgb, fn) * b.y + mix(texture2D(tDirtN, g / 3.0).rgb, texture2D(tDirtN, gr / 10.3).rgb, fn) * b.z + vec3(0.5, 0.5, 0.9) * b.w;
+  vec3 a1 = mix(texture(tGroundN, vec3(g / 2.6, 0.0)).rgb, texture(tGroundN, vec3(gr / 9.1, 0.0)).rgb, fn) * b.x + mix(texture(tGroundN, vec3(g / 3.4 + 0.3, 1.0)).rgb, texture(tGroundN, vec3(gr / 11.0, 1.0)).rgb, fn) * b.y + mix(texture(tGroundN, vec3(g / 3.0, 2.0)).rgb, texture(tGroundN, vec3(gr / 10.3, 2.0)).rgb, fn) * b.z + vec3(0.5, 0.5, 0.9) * b.w;
   vec3 d = unN(a1); gR = a1.b;
   vec3 Tn = normalize(vec3(1.0, sl.x, 0.0)), Bn = normalize(vec3(0.0, sl.y, 1.0));
   tNor = normalize(N * d.z + (Tn * d.x - Bn * d.y) * dn * 1.2 - rutN); gR -= trk * 0.10 * smoothstep(0.5, 0.75, n1 * 0.6 + n2 * 0.4);
   if (wCl > 0.01) {
-    vec3 px = texture2D(tCliffN, vec2(wp.z, wy) / 7.0).rgb, pz = texture2D(tCliffN, vec2(wp.x, wy) / 7.0).rgb; vec3 ex = unN(px), ez = unN(pz);
+    vec3 px = texture(tGroundN, vec3(vec2(wp.z, wy) / 7.0, 3.0)).rgb, pz = texture(tGroundN, vec3(vec2(wp.x, wy) / 7.0, 3.0)).rgb; vec3 ex = unN(px), ez = unN(pz);
     vec3 cN = normalize(N + (vec3(0.0, ex.y, ex.x) * bw.x + vec3(ez.x, ez.y, 0.0) * bw.z) * 1.1);
     tNor = normalize(mix(tNor, cN, b.w)); gR = mix(gR, px.b * bw.x + pz.b * bw.z, b.w);
   }
   float cav = clamp(dot(vec4(sd.a, st.a, dt.a, cl.a), b) * 1.1 + 0.45, 0.0, 1.0); gBakedAO *= mix(1.0, cav, 0.6);
   gN = normalize((viewMatrix * vec4(tNor, 0.0)).xyz);
 }
+#endif
 `;
 
 function ringGeometry(half, hole) {
@@ -153,10 +181,10 @@ export class World {
   constructor(renderer, scene, field, tier) { Object.assign(this, { renderer, scene, field, tier }); this.last = new THREE.Vector3(1e9, 0, 0); this.lastCell = null; }
 
   async load() {
-    const t = this.tier, k = t.tex === '4k' ? '2k' : t.tex, f = this.field;
+    this.watchShaders(); const t = this.tier, k = t.tex === '4k' ? '2k' : t.tex, f = this.field;
     const o = { repeat: true, aniso: t.tex === '1k' ? 4 : 12 };
     const names = ['sand', 'stony', 'dirt', 'cliff'];
-    const tasks = names.flatMap((n) => [texture(`${n}_d${k}.webp`, { ...o, srgb: true }), texture(`${n}_n${k}.webp`, o)]);
+    const tasks = names.flatMap((n) => ['d', 'n'].map((c) => bitmap(`${A}tex/${n}_${c}${k}.webp`).then((b) => { tick(); return b; })));
     const [maps, geos] = await Promise.all([Promise.all(tasks), Promise.all(['rock.glb', 'misc.glb', 'plant.glb'].map(geometries))]);
     this.geo = Object.assign({}, ...geos);
     const u = this.tu = {
@@ -165,7 +193,7 @@ export class World {
       uSNear: { value: slopeTex(f.near, 2048, 0.5) }, uSFar: { value: slopeTex(f.far, 1024, 8) },
     };
     u.uRut = { value: this.lanes() }; U.uFine.value = t.fine ? 1 : 0;
-    names.forEach((n, i) => { const K = 't' + n[0].toUpperCase() + n.slice(1); u[K + 'D'] = { value: maps[i * 2] }; u[K + 'N'] = { value: maps[i * 2 + 1] }; });
+    for (const [c, j] of [['D', 0], ['N', 1]]) { const T = layers(this.renderer, maps[j].width, c === 'D', o.aniso); names.forEach((n, i) => T.put(i, maps[i * 2 + j])); T.done(); u['tGround' + c] = { value: T.tex }; }
     const half = t.tex === '1k' ? 64 : 96, levels = t.tex === '1k' ? 9 : 8; this.rings = []; this.half = half;
     const g0 = ringGeometry(half, 0), g1 = ringGeometry(half, half / 2 - 1);
     for (let i = 0; i < levels; i++) {
@@ -190,12 +218,19 @@ export class World {
     for (let j = 460; j < 560; j++) for (let i = 420; i < 600; i++) { const x = i - 511.5, z = j - 511.5; if (Math.abs(x + 5) > 78 || Math.abs(z - 8) > 34 && z < -44) continue; let l = 99; for (const q of [-34, -8, 40]) if (Math.abs(z - q) < Math.abs(l)) l = z - q; const c = j * N + i; if (Math.abs(l) < 7 && best[c] > 7) { o[c * 2] = l; o[c * 2 + 1] = 3000 + x + (Math.abs(z + 34) < 8 ? 0 : z > 20 ? 700 : 350); } }
     return dataTex(o, N, THREE.RGFormat, THREE.FloatType, THREE.NearestFilter);
   }
+  /** Falls back to a plain ground when the driver refuses the full shader. */
+  watchShaders() {
+    const d = this.renderer.debug; d.onShaderError = (g, p, v, f) => { const terrain = /uFarMaps/.test(g.getShaderSource(f) || ''), why = [g.getProgramInfoLog(p), g.getShaderInfoLog(v), g.getShaderInfoLog(f)].join(' ').trim().slice(0, 600); console.error('Shader refused:', terrain ? 'ground' : 'other', why); if (terrain && !this.lite) { this.lite = true; setTimeout(() => { for (const r of this.rings) { r.me.material.defines = { ...r.me.material.defines, GROUND_LITE: 1 }; r.me.material.needsUpdate = true; } }, 0); } };
+  }
   /** Swap in the 4K sets one at a time once play has started. */
   async stream4k(onStep) {
-    for (const n of ['Dirt', 'Sand', 'Stony', 'Cliff']) for (const c of ['D', 'N']) {
-      const t = await texture(`${n.toLowerCase()}_${c.toLowerCase()}4k.webp`, { repeat: true, aniso: 16, srgb: c === 'D', silent: true });
-      this.renderer.initTexture(t); const old = this.tu['t' + n + c].value; this.tu['t' + n + c].value = t; old.dispose(); onStep && onStep();
-      await new Promise((r) => setTimeout(r, 250));
+    for (const c of ['D', 'N']) {
+      let T = null;
+      for (const [i, n] of ['sand', 'stony', 'dirt', 'cliff'].entries()) {
+        const b = await bitmap(`${A}tex/${n}_${c.toLowerCase()}4k.webp`); T ||= layers(this.renderer, b.width, c === 'D', 16); T.put(i, b);
+        if (i === 3) { T.done(); const u = this.tu['tGround' + c], old = u.value; u.value = T.tex; this.renderer.getContext().deleteTexture(old.sourceTexture); }
+        onStep && onStep(); await new Promise((r) => setTimeout(r, 250));
+      }
     }
   }
 
