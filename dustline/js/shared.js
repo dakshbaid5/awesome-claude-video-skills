@@ -14,8 +14,8 @@ export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 // Graphics tiers. "ultra" streams 4K terrain and livery maps in after the start.
 export const TIERS = {
-  low:    { fine: false, tex: '1k', shadow: 1024, dpr: 1,   ao: false, msaa: 0, plants: 0.35, lod: 0.55, grass: 0,    blur: false },
-  medium: { fine: false, tex: '2k', shadow: 2048, dpr: 1.25, ao: false, msaa: 2, plants: 0.7,  lod: 0.8,  grass: 900,  blur: true },
+  low:    { fine: false, tex: '1k', shadow: 1024, dpr: 1,   ao: false, msaa: 0, plants: 0.35, lod: 0.55, grass: 0,    blur: false, crowd: 0.5, parts: 2.6 },
+  medium: { fine: false, tex: '2k', shadow: 2048, dpr: 1.25, ao: false, msaa: 2, plants: 0.7,  lod: 0.8,  grass: 900,  blur: true, crowd: 0.75, parts: 1.7 },
   high:   { fine: true, tex: '2k', shadow: 4096, dpr: 1.5, ao: true,  msaa: 4, plants: 1,    lod: 1,    grass: 2200, blur: true },
   ultra:  { fine: true, tex: '4k', shadow: 4096, dpr: 2,   ao: true,  msaa: 4, plants: 1,    lod: 1.35, grass: 3600, blur: true },
 };

@@ -499,8 +499,8 @@ export class World {
         fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
     { const P = []; for (const n in sets) if (/^person/.test(n)) for (const q of sets[n]) if (R() < 0.4) P.push(q.x + Math.sin(q.yaw) * 0.32, q.y + (seats.includes(n) ? 1.0 : 1.55), q.z + Math.cos(q.yaw) * 0.32, R()); if (P.length) this.buildFlashes(P); }
     for (const n in sets) {
-      const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), size = L[0].boundingSphere.radius;
-      const items = sets[n].map((q) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y - 0.01, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, 0)), new THREE.Vector3(q.s, q.s, q.s)), x: q.x, y: q.y, z: q.z, s: 1 }));
+      const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), keep = per ? this.tier.crowd || 1 : 1, size = L[0].boundingSphere.radius;
+      const items = sets[n].filter((_, i) => (i * 0.618034) % 1 < keep).map((q) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y - 0.01, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, 0)), new THREE.Vector3(q.s, q.s, q.s)), x: q.x, y: q.y, z: q.z, s: 1 }));
       this.lods.push(this.addLod(L, mat, items, L.length === 1 ? [900] : L.length === 2 ? [per ? 17 : size * 9, per ? 230 : 900] : [size * 5, size * 16, 1600], true));
       const sh = new THREE.InstancedMesh(L[Math.min(1, L.length - 1)], this.shadowProxy ||= new THREE.MeshBasicMaterial(), items.length); items.forEach((q, i) => sh.setMatrixAt(i, q.m)); sh.layers.set(1); sh.frustumCulled = false; this.scene.add(sh);
     }
