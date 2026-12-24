@@ -11,6 +11,10 @@
 | Semi Trailer | NoblecatSoft | https://sketchfab.com/3d-models/semi-trailer-f507a422e9344e76934c5fbf06eb81d7 | Retextured, new livery, levels of detail |
 | Old Chevy van | Daniel Zhabotinsky | https://sketchfab.com/3d-models/old-chevy-van-low-poly-model-09d718c9cf72401b8534d265a06a803f | Rebadged, retextured, levels of detail |
 | Generic Japan pickup | Daniel Zhabotinsky | https://sketchfab.com/3d-models/generic-japan-pickup-low-poly-model-ca1962844c344c048d5dd90d5750a610 | Retextured, new livery, levels of detail |
+| Freight shipping container - Orange | sousinho | https://sketchfab.com/3d-models/133b0810d90d4d3992e1f8d67f439e03 | Logo removed, repainted |
+| Plastic Barrier | HardWireStudio (Ahmed Ishaq Alizai) | https://sketchfab.com/3d-models/7976e87b01c24a438b4f7caf2ba52b76 | Rebaked, repainted |
+| Hay_HP | ta.holovan | https://sketchfab.com/3d-models/7ec23f8268914c8a8ca9b8fcdbe64547 | Decimated, rebaked |
+| EUR Pallet .::RAWscan::. | spogna | https://sketchfab.com/3d-models/f318b6e1cceb4473a1c35dc9196fd1a4 | Decimated, rebaked |
 
 ## CC0
 
@@ -23,3 +27,14 @@
 - three.js 0.186.1 (MIT), postprocessing 6.39.6 (Zlib), N8AO 2.1.2 (CC0)
 
 KORA, Dustline and the liveries are fictional and made for this game.
+
+## Spectators
+
+Ten fictional people built on the MakeHuman base mesh, skins, hair and system clothes (MakeHuman team, CC0, http://www.makehumancommunity.org). Extra garments from its community packs, all reposed, recoloured, decimated and rebaked:
+
+- `elvs_male_shirt_untucked_bd1` by Elvaerwyn, CC BY 4.0
+- `mindfront_fishing_hat_01` and `mindfront_male_trousers_2` by Mindfront, CC BY 4.0
+- `punkduck_female_tight_jeans` and `punkduck_sport-sunglasses` by punkduck, CC BY 3.0
+- `cortu_cargo_pants` by Cortu Johnstone, `joepal_crude_t-shirt_female` by Joel Palmius, `namuhekam_male_polo_shirt` by Namuhekam, baseball cap by MRT, all CC0
+
+Portable generator by James Ray Cock and metal jerrycan by Sean Buckley, both Poly Haven, CC0. Barriers, grandstands, light towers, tents and speakers were made for this project.
