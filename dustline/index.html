@@ -74,6 +74,7 @@ body::before{top:0;transform:translateY(-101%)}body::after{bottom:0;transform:tr
 .strip{position:fixed;left:0;right:0;bottom:0;z-index:20;display:none;gap:10px 26px;align-items:center;flex-wrap:wrap;padding:14px clamp(16px,3vw,44px) calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(14,7,4,.78) 45%);transition:opacity .2s}.strip.on{display:flex}.strip.panel{inset:auto 0 0 0;overflow:visible}.strip.panel::before{display:none}
 .strip button{padding:8px 4px;border-bottom:2px solid transparent}.strip button.sel,.strip button:hover{border-color:var(--volt)}.strip #seek{flex:1 1 220px}.strip label{display:flex;gap:10px;align-items:center;min-width:180px}.seg{display:flex;gap:16px}
 #tex{position:fixed;right:clamp(16px,3vw,44px);bottom:6px;z-index:11;font-size:13px;color:var(--dim);opacity:0;transition:opacity .4s}#tex.on{opacity:1}
+#fps{position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:11;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;pointer-events:none}#fps:empty{display:none}
 /* touch */
 #touch{position:fixed;inset:0;z-index:12;display:none;pointer-events:none}.touch[data-state=play] #touch{display:block}#touch>*{pointer-events:auto;touch-action:none}
 #stick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:22px;width:140px;height:140px;border-radius:50%;background:rgba(243,240,232,.12);border:1.5px solid rgba(243,240,232,.35);display:grid;place-items:center}#stick i{width:58px;height:58px;border-radius:50%;background:rgba(243,240,232,.55)}
@@ -101,7 +102,7 @@ body::before{top:0;transform:translateY(-101%)}body::after{bottom:0;transform:tr
   <div id="hint">W gas, S brake, A and D steer. Hold Space before a lip and let go to pop. In the air: down arrow to backflip, A or D to whip, J to L for tricks.</div>
   <div id="gauge"><div id="sus" title="Fork and shock travel"><i><b id="susF"></b></i><i><b id="susR"></b></i></div><div id="spd" class="num">0</div><div class="gu"><span id="gear">N</span><span id="unit">km/h</span></div><div id="revw"><div id="rev"></div></div></div>
 </div>
-<div id="tex"></div>
+<div id="tex"></div><div id="fps"></div>
 
 <div id="touch"><div id="stick"><i></i></div><button class="tb" id="tgas" data-touch="gas">Gas</button><button class="tb" id="tbrk" data-touch="brake">Brake</button><button class="tb" id="tpre" data-touch="pre">Pop</button><div id="ttr"><button class="tb" data-touch="superman">Superman</button><button class="tb" data-touch="nohander">No-hand</button><button class="tb" data-touch="heelclicker">Heels</button><button class="tb" data-touch="nacnac">Nac-Nac</button></div><button class="tb" id="tmenu" onclick="DL.pause()">Menu</button></div>
 
@@ -124,6 +125,7 @@ body::before{top:0;transform:translateY(-101%)}body::after{bottom:0;transform:tr
   <label class="row"><span>Units</span><select data-opt="units"><option>km/h</option><option>mph</option></select></label>
   <label class="row"><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-opt="volume"></label>
   <label class="row"><span>Motion blur</span><input type="checkbox" data-opt="blur"></label>
+  <label class="row"><span>Show frame rate</span><input type="checkbox" data-opt="fps"></label>
   <label class="row"><span>Riding assist<small>Levels the bike in the air and tames wheelies</small></span><input type="checkbox" data-opt="assist"></label></div>
   <button id="reload">Reload to apply graphics</button><div class="links"><button data-go="back">Back</button></div></div></section>
 <section class="panel" id="credits"><div class="sheet"><h2>Credits</h2>

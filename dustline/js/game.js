@@ -24,6 +24,7 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: fals
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, 0.08, 9000);
 let world, field, bike, model, rider, rag, fx, post; const audio = new Audio(); audio.vol = opts.volume;
+let fpsT = 0; const gpu = (() => { try { const x = renderer.getContext(), e = x.getExtension('WEBGL_debug_renderer_info'); return x.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : x.RENDERER).replace(/^ANGLE \([^,]*, |\s*(\(0x|Direct3D|OpenGL).*$/g, ''); } catch { return 'unknown graphics'; } })();
 let scaleDyn = 1; const maxDpr = () => Math.min(devicePixelRatio || 1, Number(Q.get('dpr')) || tier.dpr);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(maxDpr() * scaleDyn); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); post && post.size(w, h); }
 function fail(m) { $('#load').classList.add('err'); $('#loadmsg').textContent = m; }
@@ -185,7 +186,7 @@ let drag = null; canvas.addEventListener('pointerdown', (e) => { drag = [e.clien
 let intro = 0; let last = 0, lastS = null, fps = 60, slowFrames = 0, tuneT = 0;
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min((now - last) / 1000, 0.1); last = now; if (dt <= 0 || state === 'boot' || document.hidden) return; tick(dt, true);
-  fps = lerp(fps, 1 / dt, 0.05); tuneT += dt; if (tuneT > 1.5 && (state === 'play' || state === 'menu') && !Q.has('dpr')) { tuneT = 0; const o = scaleDyn; if (fps < 47) scaleDyn = Math.max(0.5, scaleDyn - 0.1); else if (fps > 58.5 && scaleDyn < 1) scaleDyn = Math.min(1, scaleDyn + 0.05); if (o !== scaleDyn) resize(); }
+  fps = lerp(fps, 1 / dt, 0.05); tuneT += dt; if ((fpsT += dt) > 0.5) { fpsT = 0; $('#fps').textContent = opts.fps ? `${Math.round(fps)} fps, ${canvas.width}×${canvas.height}, ${gpu}` : ''; } if (tuneT > 1.5 && (state === 'play' || state === 'menu') && !Q.has('dpr')) { tuneT = 0; const o = scaleDyn; if (fps < 47) scaleDyn = Math.max(0.5, scaleDyn - 0.1); else if (fps > 58.5 && scaleDyn < 1) scaleDyn = Math.min(1, scaleDyn + 0.05); if (o !== scaleDyn) resize(); }
 }
 function tick(dt, draw) {
   slowT = Math.max(0, slowT - dt); const want = state === 'play' && slowT > 0 ? 0.32 : 1; slow = damp(slow, want, 7, dt); const g = dt * slow; time += dt; let s, r, vel, info = {};

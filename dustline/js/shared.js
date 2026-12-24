@@ -153,9 +153,16 @@ export async function pixels(url) {
   return d;
 }
 const gltf = new GLTFLoader();
+// Some hosts do not serve .glb to every visitor; a base64 copy named .glb.txt is used when the model itself is refused.
+async function loadGlb(file) {
+  const u = A + 'geo/' + file; let r = null; try { r = await fetch(u); } catch { /* fall through */ }
+  let buf = r && r.ok ? await r.arrayBuffer() : null;
+  if (!buf || new DataView(buf).getUint32(0, true) !== 0x46546C67) { const t = await fetch(u + '.txt'); if (!t.ok) throw new Error('Missing model ' + file); const s = atob((await t.text()).trim()); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); buf = b.buffer; }
+  return gltf.parseAsync(buf, A + 'geo/');
+}
 /** Load a GLB and bake node transforms into plain float geometry (undoes quantisation offsets). */
 export async function geometries(file) {
-  const g = await gltf.loadAsync(A + 'geo/' + file); g.scene.updateMatrixWorld(true);
+  const g = await loadGlb(file); g.scene.updateMatrixWorld(true);
   const out = {};
   g.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -173,7 +180,7 @@ export async function geometries(file) {
   tick();
   return out;
 }
-export async function glb(file) { const g = await gltf.loadAsync(A + 'geo/' + file); tick(); return g; }
+export async function glb(file) { const g = await loadGlb(file); tick(); return g; }
 export async function json(p) { const r = await fetch(A + p); const j = await r.json(); tick(); return j; }
 
 export function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
