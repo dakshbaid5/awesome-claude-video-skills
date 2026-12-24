@@ -263,11 +263,11 @@ export class World {
   bakeFloods() {
     if (U.uFlood.value) return; const N = 512, C = 1024 / N, D = new Float32Array(N * N * 4), f = this.field;
     for (const l of this.floodPlan()) {
-      const R = 74 * Math.sqrt(l.k), hy = l.y + l.h, ax = l.tx - l.x, ay = f.terrain(l.tx, l.tz) - hy, az = l.tz - l.z, al = Math.hypot(ax, ay, az);
+      const R = l.pad ? 74 * Math.sqrt(l.k) : 60, pw = l.pad ? 1 : 0.60, low = l.pad ? 0.12 : 0.03, hy = l.y + l.h, ax = l.tx - l.x, ay = f.terrain(l.tx, l.tz) - hy, az = l.tz - l.z, al = Math.hypot(ax, ay, az);
       const i0 = Math.max(0, Math.floor((l.x - R + 512) / C)), i1 = Math.min(N - 1, Math.ceil((l.x + R + 512) / C)), j0 = Math.max(0, Math.floor((l.z - R + 512) / C)), j1 = Math.min(N - 1, Math.ceil((l.z + R + 512) / C));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = (i + 0.5) * C - 512, z = (j + 0.5) * C - 512, dx = x - l.x, dz = z - l.z, r = Math.hypot(dx, dz); if (r > R) continue; const y = f.terrain(x, z) + 0.6, dy = y - hy, d = Math.hypot(dx, dy, dz), c = (dx * ax + dy * ay + dz * az) / (d * al);
-        const cone = 0.12 + 0.88 * Math.min(1, Math.max(0, (c - 0.05) / 0.70)) ** 1.3, e = l.k * cone * (1000 / (d * d + 520)) * (1 - (r / R) ** 4); if (e < 0.004) continue; let v = 1; for (let s = 1; s < 8; s++) { const t = s / 8, g = f.terrain(x - dx * t, z - dz * t) - (y - dy * t); if (g > 0) { v = Math.min(v, Math.max(l.pad ? 0.30 : 0.12, 1 - g * 0.9)); } }
+        const cone = low + (1 - low) * Math.min(1, Math.max(0, (c - 0.05) / 0.70)) ** 1.3, e = l.k * pw * cone * (1000 / (d * d + 520)) * (1 - (r / R) ** 4); if (e < 0.004) continue; let v = 1; for (let s = 1; s < 8; s++) { const t = s / 8, g = f.terrain(x - dx * t, z - dz * t) - (y - dy * t); if (g > 0) { v = Math.min(v, Math.max(l.pad ? 0.30 : 0.12, 1 - g * 0.9)); } }
         const k = e * v, o = (j * N + i) * 4; D[o] -= dx / d * k; D[o + 1] -= dy / d * k; D[o + 2] -= dz / d * k; D[o + 3] += k;
       }
     }

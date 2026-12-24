@@ -108,6 +108,8 @@ export class Rider {
     const f = V(0, 0, 1).applyQuaternion(Q), lookA = clamp((lean + c.curl * 0.62) * 0.42, -0.6, 0.75) + (st.look || 0), ny = clamp(-(st.steer || 0) * 0.9 - this.st * 0.35, -0.7, 0.7);
     seg('neck', lookA + 0.28 * Math.min(1, Math.abs(lean)), roll * 0.4 + this.st * 0.35, ny * 0.5); seg('head', lookA * 0.55 + (st.headPitch || 0.06), roll * 0.2 + this.st * 0.55, ny);
     const jp = this.jointPos;
+    // inside leg comes off the peg and skims the dirt through tight, leaned-over corners
+    const tilt = Math.abs(X.y), out = !T && !st.air && !st.preload && !st.poseLock && st.speed > 3.5 && st.speed < 15; this.dab = out && tilt > (this.dab ? 0.28 : 0.42) ? (X.y > 0 ? -1 : 1) : 0;
     for (const s of ['L', 'R']) {
       const kx = this['k' + s], w = c.w;
       // hands
@@ -123,7 +125,7 @@ export class Rider {
       const tip = this.limb('upperArm' + s, 'foreArm' + s, 'hand' + s, ht, elbow); if (wh < 0.02) this.setWorld('hand' + s, hq); else { const fq = B['foreArm' + s].getWorldQuaternion(new THREE.Quaternion()).multiply(this.handRest(s)); this.setWorld('hand' + s, hq.slerp(fq, wh)); } jp['hand' + s] = tip;
       const curl = lerp(1, 0.12, wh); for (const [fn, a] of [['fingers', 1.25], ['fingers2', 1.35], ['thumb', 0.7]]) { const b = B[fn + s]; if (b) { this.curl(b, a * curl, kx, fn === 'thumb'); } }
       // feet
-      const ff = (T && T['f' + s]) || (!T && target['f' + s]); w['f' + s] = damp(w['f' + s], ff ? (T ? amt : 1) : 0, ff ? 9 : 11, dt); if (ff) this['tf' + s] = V(...ff);
+      const ff = this.dab === kx ? [kx * 0.40, 0.13 + 0.40 * tilt, 0.40] : (T && T['f' + s]) || (!T && target['f' + s]); w['f' + s] = damp(w['f' + s], ff ? (T ? amt : 1) : 0, ff ? 9 : 11, dt); if (ff) this['tf' + s] = V(...ff);
       const wf = w['f' + s], peg = V(kx * 0.165, 0.415, -0.099); let ft = peg.clone().add(V(kx * 0.015, this.footH - 0.012, -0.075)); let fd = V(kx * 0.16, -0.05 - 0.10 * (s === 'R' ? st.brake || 0 : 0), 1).normalize();
       if (this['tf' + s] && wf > 0.001) { const e = wf * wf * (3 - 2 * wf), o = this['tf' + s].clone(); if (!T && !this.lastWasTrick) o.y += this.footH - 0.09; const arc = Math.sin(e * Math.PI) * 0.12; ft.lerp(o, e); ft.y += arc; fd.lerp(V(0.05 * kx, c.point > 0.5 ? -0.3 : 0.0, c.point > 0.5 ? -1 : 1).normalize(), c.point > 0.5 ? e * 0.72 : e * 0.5).normalize(); }
       const kneeP = V(kx * (0.18 + c.knee * 0.55), 0.35, 1).applyQuaternion(Q); jp['foot' + s] = this.limb('thigh' + s, 'shin' + s, 'foot' + s, W(ft), kneeP);
