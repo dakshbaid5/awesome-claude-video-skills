@@ -457,6 +457,12 @@ export class World {
     for (let x = -32; x < 74; x += 0.8) if (R() < 0.45 + 0.4 * Math.sin(x * 0.17)) crowd(x + (R() - 0.5) * 0.5, 53.4 + R() * 1.1, Math.PI);
     const st = info[stands] || {}, rows = st.rows || [[0.45, 1.4], [0.85, 0.7], [1.25, 0], [1.65, -0.7], [2.05, -1.4]], sw = (st.size || [8, 2.4, 4])[0];
     for (let i = 0; i < 7; i++) for (const [z, yaw] of i < 5 ? [[-49.5, 0], [60, Math.PI]] : [[-49.5, 0]]) { const x = -26 + i * (sw + 1.2) + (z > 0 ? 8 : 0), y = gy(x, z); put(stands, x, z, yaw); if (seats.length) for (const [sy, sz] of rows) for (let u = -sw / 2 + 0.5; u < sw / 2 - 0.4; u += 0.58) if (R() < 0.8) { const s = Math.cos(yaw); if (R() < 0.12 && cheer.length) put(pick(cheer), x + u * s, z + (sz + 0.3) * s, yaw + (R() - 0.5) * 0.4, { y: y + sy - 0.42, c: R() }); else put(pick(seats), x + u * s, z + sz * s, yaw + (R() - 0.5) * 0.5, { y: y + sy, c: R() }); } }
+    // fans along the start straight and beside every big jump, behind barriers
+    const T = f.info.track, N = T.length, clear = (x, z, r) => { for (const t of T) if ((t[0] - x) ** 2 + (t[1] - z) ** 2 < r * r) return false; return Math.abs(x + 5) > 90 || z < -58 || z > 72; };
+    const line = (i0, i1, side, dens) => { for (let i = i0; i < i1; i++) { const a = T[(i + N) % N], b = T[(i + 1 + N) % N], h = Math.atan2(b[0] - a[0], b[1] - a[1]), cx = Math.cos(h) * side, cz = -Math.sin(h) * side, face = Math.atan2(-cx, -cz);
+      for (const u of [0, 0.5]) { const px = a[0] + (b[0] - a[0]) * u, pz = a[1] + (b[1] - a[1]) * u; if (!u && clear(px + cx * 9.6, pz + cz * 9.6, 8.8)) put(bar, px + cx * 9.6, pz + cz * 9.6, face, { solid: [[-0.6, 0, 0.6], [0.6, 0, 0.6]], top: 1.1 }); for (const o of [10.4, 11.3]) if (R() < dens * (o > 11 ? 0.6 : 1)) { const q = o + R() * 0.35, x = px + cx * q + (R() - 0.5) * 0.35, z = pz + cz * q + (R() - 0.5) * 0.35; if (clear(x, z, 9.6)) crowd(x, z, face + (R() - 0.5) * 0.3); } } } };
+    line(-6, 16, 1, 0.85); line(-6, 16, -1, 0.85);
+    (f.info.jumps || []).forEach((j, n) => { if (j.type === 'whoops' || j.len < 34) return; const i = Math.round((j.s + j.len * 0.5) / 2); line(i - 9, i + 10, n % 2 ? 1 : -1, 0.6); });
     // paddock behind the start of the run-in
     const box4 = (l, w) => { const o = []; for (let z = -l / 2; z <= l / 2; z += w) o.push([0, z, w * 0.75]); return o; };
     put(truck, -98, 26, 1.32, { solid: box4(15, 2.6), top: 4 }); put(truck, -101, 38, 1.38, { solid: box4(15, 2.6), top: 4 }); put(van, -90, 52, 2.2, { solid: box4(5, 2), top: 2.2 }); put(pick2, -88, -22, 0.5, { solid: box4(5, 2), top: 2 }); put(pick2, -96, -30, 2.7, { solid: box4(5, 2), top: 2 }); put(cont, -92, -46, 1.2, { solid: box4(6, 2.4), top: 3 }); put(cont, 86, 30, 0.2, { solid: box4(6, 2.4), top: 3 }); put(cont, 86.4, 23, 0.15, { solid: box4(6, 2.4), top: 3 }); put(van, 88, -30, -0.7, { solid: box4(5, 2), top: 2.2 });
@@ -484,7 +490,7 @@ export class World {
     for (const n in sets) {
       const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), size = L[0].boundingSphere.radius;
       const items = sets[n].map((q) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y - 0.01, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, 0)), new THREE.Vector3(q.s, q.s, q.s)), x: q.x, y: q.y, z: q.z, s: 1 }));
-      this.lods.push(this.addLod(L, mat, items, L.length === 1 ? [900] : L.length === 2 ? [per ? 17 : size * 9, 900] : [size * 5, size * 16, 1600], true));
+      this.lods.push(this.addLod(L, mat, items, L.length === 1 ? [900] : L.length === 2 ? [per ? 17 : size * 9, per ? 230 : 900] : [size * 5, size * 16, 1600], true));
       const sh = new THREE.InstancedMesh(L[Math.min(1, L.length - 1)], this.shadowProxy ||= new THREE.MeshBasicMaterial(), items.length); items.forEach((q, i) => sh.setMatrixAt(i, q.m)); sh.layers.set(1); sh.frustumCulled = false; this.scene.add(sh);
     }
   }
