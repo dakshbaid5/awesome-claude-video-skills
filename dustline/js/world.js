@@ -69,7 +69,7 @@ void ground(out vec3 alb){
   vec2 sl = mix(texture2D(uSFar, uvF).rg, texture2D(uSNear, uvN).rg, nw);
   vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y));
   vec3 fm = texture2D(uFarMaps, uvF).rgb; float fs = dot(fm.gb, uTOD);
-  gBakedAO = mix(fm.r, gBakedAO, nw); gBakedSun = mix(fs, gBakedSun, nw);
+  gBakedAO = mix(fm.r, gBakedAO, nw); gBakedSun = uNight > 0.5 ? 1.0 : mix(fs, gBakedSun, nw);
   float trk = nw > 0.0 ? texture2D(uMaps, uvN).r * nw : 0.0;
   float n1 = vno(wp.xz * 0.035), n2 = vno(wp.xz * 0.21), n3 = vno(wp.xz * 0.9), big = vno(wp.xz * 0.006);
   float far = smoothstep(14.0, 90.0, dist);
@@ -87,7 +87,7 @@ void ground(out vec3 alb){
   // parallax and self-shadowing of the ground relief, near the camera only
   float fine = uFine * smoothstep(15.0, 7.0, dist) * (1.0 - wCl);
   if (fine > 0.01) {
-    vec3 V = normalize(cameraPosition - wp), S = uSunDir; float vn = max(dot(V, N), 0.22), sn = max(dot(S, N), 0.14); vec2 vt = -(V.xz - N.xz * vn) / vn, st2 = (S.xz - N.xz * sn) / sn; const float DEP = 0.042; vec3 ww = vec3(wSa, wSt, wDt); ww /= dot(ww, vec3(1.0)) + 1e-4;
+    vec3 V = normalize(cameraPosition - wp), S = uNight > 0.5 ? normalize(floodAt(wp).xyz + vec3(-0.015, 0.02, 0.02)) : uSunDir; float vn = max(dot(V, N), 0.22), sn = max(dot(S, N), 0.14); vec2 vt = -(V.xz - N.xz * vn) / vn, st2 = (S.xz - N.xz * sn) / sn; const float DEP = 0.042; vec3 ww = vec3(wSa, wSt, wDt); ww /= dot(ww, vec3(1.0)) + 1e-4;
     float lodB = log2(max(max(length(gx), length(gy2)) * 0.45, 1e-6) * float(textureSize(tDirtD, 0).x) / 3.0);
     #define HG(p) (ww.x * textureLod(tSandD, (p) / 2.6, lodB).a * 0.7 + ww.y * textureLod(tStonyD, (p) / 3.4 + 0.3, lodB).a + ww.z * textureLod(tDirtD, (p) / 3.0, lodB).a * 0.8)
     vec2 stp = vt * DEP * fine / 9.0, q = g; float hr = 1.0, hq = HG(q); for (int i = 0; i < 9; i++) { if (hq >= hr) break; hr -= 1.0 / 9.0; q += stp; hq = HG(q); }
@@ -194,14 +194,17 @@ export class World {
   // ---------------------------------------------------------------- sky and light
   buildSky() {
     const g = new THREE.SphereGeometry(1, 48, 32);
-    this.skyU = { tSky: { value: null }, uSun: U.uSunDir, uSunU: { value: 0.638 }, uGain: { value: 1 }, uDisc: { value: new THREE.Vector3() }, uGround: { value: new THREE.Color(0.3, 0.17, 0.1) }, uEnv: { value: 0 } , uHaze: U.uHaze, uHazeSun: U.uHazeSun };
+    this.skyU = { tSky: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uNight: U.uNight, uSunU: { value: 0.638 }, uGain: { value: 1 }, uDisc: { value: new THREE.Vector3() }, uGround: { value: new THREE.Color(0.3, 0.17, 0.1) }, uEnv: { value: 0 } , uHaze: U.uHaze, uHazeSun: U.uHazeSun };
     const m = new THREE.ShaderMaterial({
       uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false,
       vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
-      fragmentShader: `varying vec3 vD; uniform sampler2D tSky; uniform vec3 uSun, uDisc, uGround, uHaze, uHazeSun; uniform float uSunU, uGain, uEnv;
+      fragmentShader: `varying vec3 vD; uniform sampler2D tSky; uniform vec3 uSun, uDisc, uGround, uHaze, uHazeSun; uniform float uSunU, uGain, uEnv, uNight; float h3(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
         void main(){ vec3 d = normalize(vD); float az = atan(d.z, d.x) - atan(uSun.z, uSun.x); float el = asin(clamp(d.y, -1.0, 1.0)) * 57.29578;
           float u = fract(uSunU + az / 6.2831853); float v = clamp((90.0 - el) / 94.0, 0.001, 0.999);
           vec2 gx = dFdx(vec2(u, v)), gy = dFdy(vec2(u, v)); gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5); vec3 c = textureGrad(tSky, vec2(u, v), gx, gy).rgb; c = 8.0 * pow(c, vec3(2.4)) * uGain;
+          if (uNight > 0.5) { float cl = dot(c, vec3(0.3, 0.6, 0.1)); vec3 g = d * 120.0, id = floor(g), q = fract(g) - 0.5; float h = h3(id); vec3 j = vec3(h3(id + 3.1), h3(id + 7.7), h3(id + 1.3)) - 0.5; float mag = pow(h3(id + 9.2), 6.0);
+            float st = step(0.978, h) * smoothstep(0.13 + mag * 0.09, 0.0, length(q - j * 0.6)) * (0.22 + 3.2 * mag) * (1.0 - smoothstep(0.25, 0.9, cl * 0.45)) * (1.0 - uEnv);
+            c = mix(vec3(0.030, 0.040, 0.070), vec3(0.0055, 0.0085, 0.020), smoothstep(0.0, 0.75, d.y)) + min(c, vec3(3.0)) * vec3(0.0065, 0.0080, 0.0125) + st * mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), h3(id + 5.0)); }
           float s = max(dot(d, uSun), 0.0);
           vec3 hz = mix(uHaze, uHazeSun, 0.18 * s + 0.82 * pow(s, 9.0));
           c = mix(c, hz, exp(-max(el, 0.0) * 0.50) * 0.55);
@@ -218,23 +221,59 @@ export class World {
   async setTime(name) {
     const T = TIMES[name]; this.time = T; this.timeName = name;
     if (!this.skies[name]) { const t = await texture(`${T.sky}.webp`, { dir: 'world/', repeat: false, silent: true }); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; this.skies[name] = t; }
-    const [el, az] = this.field.info.sun[name], e = el * Math.PI / 180;
+    const night = name === 'night'; if (night) this.bakeFloods(); U.uNight.value = night ? 1 : 0; U.uFlC.value.setRGB(...T.sun).multiplyScalar(T.sunI); if (this.glow) this.glow.visible = night;
+    const [el, az] = this.field.info.sun[name] || [T.el, T.az], e = el * Math.PI / 180;
     U.uSunDir.value.set(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e)); U.uTOD.value.set(name === 'golden' ? 1 : 0, name === 'golden' ? 0 : 1);
     U.uHaze.value.setRGB(...T.haze); U.uHazeSun.value.setRGB(...T.hazeSun); U.uFog.value = T.fog;
-    const s = this.skyU; s.tSky.value = this.skies[name]; s.uSunU.value = name === 'golden' ? 0.59985 : 0.595; s.uGain.value = T.skyGain; s.uDisc.value.set(...T.disc);
-    this.sun.color.setRGB(...T.sun); this.sun.intensity = T.sunI;
+    const s = this.skyU; s.uSun.value.copy(U.uSunDir.value); s.tSky.value = this.skies[name]; s.uSunU.value = name !== 'noon' ? 0.59985 : 0.595; s.uGain.value = T.skyGain; s.uDisc.value.set(...T.disc);
+    this.sun.color.setRGB(...T.sun); this.sun.intensity = T.dl || T.sunI;
     if (!this.envs[name]) {
       const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(), d = new THREE.Mesh(this.sky.geometry, this.sky.material); d.scale.setScalar(50); sc.add(d); d.frustumCulled = false;
       const disc = s.uDisc.value.clone(); s.uDisc.value.set(0, 0, 0); s.uEnv.value = 1;
-      s.uGround.value.setRGB(...(name === 'golden' ? [0.34, 0.17, 0.085] : [0.62, 0.36, 0.22]));
+      s.uGround.value.setRGB(...(night ? [0.050, 0.030, 0.018] : name === 'golden' ? [0.34, 0.17, 0.085] : [0.62, 0.36, 0.22]));
       this.envs[name] = pm.fromScene(sc, 0, 0.1, 100).texture; s.uEnv.value = 0; s.uDisc.value.copy(disc);
     }
     this.scene.environment = this.envs[name]; this.scene.environmentIntensity = T.env; this.bakeStatic();
     this.lastCell = null;
   }
 
+  /** Lighting masts beside the track and around the jumps. Each entry: lamp head position and the point it is aimed at. */
+  floodPlan() {
+    if (this.floods) return this.floods; const T = this.field.info.track, N = T.length, f = this.field, L = this.floods = []; const add = (x, z, tx, tz, k = 1) => { const y = f.terrain(x, z); L.push({ x, z, y, h: 10.1, tx, tz, k }); };
+    for (let i = 8, s = 1; i < N - 8; i += 27, s = -s) { const a = T[i], b = T[(i + 3) % N], h = Math.atan2(b[0] - a[0], b[1] - a[1]); for (const q of [s, -s]) { const x = a[0] + Math.cos(h) * q * 11.5, z = a[1] - Math.sin(h) * q * 11.5; let ok = true; for (const t of T) if ((t[0] - x) ** 2 + (t[1] - z) ** 2 < 100) { ok = false; break; } if (!ok || (Math.abs(x + 5) < 92 && z > -60 && z < 76)) continue; const m = T[(i + 4) % N]; add(x, z, m[0], m[1]); break; } }
+    for (const [x, z, tx, tz] of [[-74, -46, -45, -10], [80, -46, 50, -10], [-60, 62, -40, 25], [80, 62, 50, 25], [-22, -47.5, -10, -8], [30, -47.5, 24, -8], [2, 66, 0, 24]]) { add(x, z, tx, tz, 0.95); L.at(-1).pad = true; }
+    return L;
+  }
+  /** Sums every lamp into one map: direction towards the light and its brightness, with hills casting shadows. */
+  bakeFloods() {
+    if (U.uFlood.value) return; const N = 512, C = 1024 / N, D = new Float32Array(N * N * 4), f = this.field;
+    for (const l of this.floodPlan()) {
+      const R = 74 * Math.sqrt(l.k), hy = l.y + l.h, ax = l.tx - l.x, ay = f.terrain(l.tx, l.tz) - hy, az = l.tz - l.z, al = Math.hypot(ax, ay, az);
+      const i0 = Math.max(0, Math.floor((l.x - R + 512) / C)), i1 = Math.min(N - 1, Math.ceil((l.x + R + 512) / C)), j0 = Math.max(0, Math.floor((l.z - R + 512) / C)), j1 = Math.min(N - 1, Math.ceil((l.z + R + 512) / C));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = (i + 0.5) * C - 512, z = (j + 0.5) * C - 512, dx = x - l.x, dz = z - l.z, r = Math.hypot(dx, dz); if (r > R) continue; const y = f.terrain(x, z) + 0.6, dy = y - hy, d = Math.hypot(dx, dy, dz), c = (dx * ax + dy * ay + dz * az) / (d * al);
+        const cone = 0.12 + 0.88 * Math.min(1, Math.max(0, (c - 0.05) / 0.70)) ** 1.3, e = l.k * cone * (1000 / (d * d + 520)) * (1 - (r / R) ** 4); if (e < 0.004) continue; let v = 1; for (let s = 1; s < 8; s++) { const t = s / 8, g = f.terrain(x - dx * t, z - dz * t) - (y - dy * t); if (g > 0) { v = Math.min(v, Math.max(0, 1 - g * 1.6)); } }
+        const k = e * v, o = (j * N + i) * 4; D[o] -= dx / d * k; D[o + 1] -= dy / d * k; D[o + 2] -= dz / d * k; D[o + 3] += k;
+      }
+    }
+    this.floodData = D; const H = new Uint16Array(D.length); for (let i = 0; i < D.length; i++) H[i] = THREE.DataUtils.toHalfFloat(D[i]);
+    const t = new THREE.DataTexture(H, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uFlood.value = t; this.buildGlow();
+  }
+  floodAt(x, z) { const D = this.floodData, N = 512, u = Math.min(N - 2, Math.max(0, (x + 512) / 2 - 0.5)), v = Math.min(N - 2, Math.max(0, (z + 512) / 2 - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = (j * N + i) * 4; return [0, 1, 2, 3].map((k) => (D[o + k] * (1 - a) + D[o + 4 + k] * a) * (1 - b) + (D[o + N * 4 + k] * (1 - a) + D[o + N * 4 + 4 + k] * a) * b); }
+  /** The lamps themselves: a hot core and a dusty halo that dim when seen from behind. */
+  buildGlow() {
+    const L = this.floods, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const P = [], A = [];
+    for (const l of L) { const h = Math.atan2(l.tx - l.x, l.tz - l.z); for (const u of [-1.15, 0, 1.15]) { P.push(l.x + Math.cos(h) * u + Math.sin(h) * 0.35, l.y + l.h - 0.15, l.z - Math.sin(h) * u + Math.cos(h) * 0.35, 0); A.push(Math.sin(h), Math.cos(h)); } P.push(l.x + Math.sin(h) * 0.5, l.y + l.h - 0.1, l.z + Math.cos(h) * 0.5, 1); A.push(Math.sin(h), Math.cos(h)); }
+    g.setAttribute('ip', new THREE.InstancedBufferAttribute(new Float32Array(P), 4)); g.setAttribute('ia', new THREE.InstancedBufferAttribute(new Float32Array(A), 2)); g.instanceCount = P.length / 4;
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: 'attribute vec4 ip; attribute vec2 ia; varying vec2 v; varying float k, h; void main(){ v = position.xy; h = ip.w; vec3 c = cameraPosition - ip.xyz; float d = length(c); float f = dot(normalize(c.xz), ia); k = mix(smoothstep(-0.05, 0.35, f), 0.18 + 0.82 * smoothstep(-0.5, 0.9, f), h); float r = mix(0.42, 5.5, h) * (1.0 + d * mix(0.004, 0.006, h)); vec4 mv = viewMatrix * vec4(ip.xyz, 1.0); mv.xy += position.xy * r; mv.z += mix(0.3, 1.2, h); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec2 v; varying float k, h; void main(){ float d = length(v); if (d > 1.0) discard; float a = h < 0.5 ? smoothstep(1.0, 0.45, d) * 22.0 : (pow(1.0 - d, 3.0) * 0.55 + pow(1.0 - d, 14.0) * 1.6); gl_FragColor = vec4(vec3(1.0, 0.90, 0.74) * a * k, 1.0); }' });
+    this.glow = new THREE.Mesh(g, m); this.glow.frustumCulled = false; this.glow.renderOrder = 19; this.scene.add(this.glow);
+  }
+
   /** Long shadows of everything that never moves (ramps, venue, flags), rendered once per time of day. */
   bakeStatic() {
+    if (this.timeName === 'night') { U.uVOn.value = 0; return; }
     const d = U.uSunDir.value, c = new THREE.OrthographicCamera(); c.layers.set(1); const golden = this.timeName === 'golden', w = 96, h = golden ? 48 : 84; Object.assign(c, { left: -w, right: w, top: h, bottom: -h, near: 1, far: 420 }); c.position.set(-5, 2, 10).addScaledVector(d, 210); c.lookAt(-5, 2, 10); c.updateProjectionMatrix(); c.updateMatrixWorld();
     if (!this.sRT) { const S = this.tier.tex === '1k' ? 2048 : 4096, dt = new THREE.DepthTexture(S, S); dt.compareFunction = THREE.LessEqualCompare; dt.magFilter = dt.minFilter = THREE.LinearFilter; this.sRT = new THREE.WebGLRenderTarget(S, S, { depthTexture: dt, depthBuffer: true, generateMipmaps: false }); this.sMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); }
     const R = this.renderer, old = this.scene.overrideMaterial, env = this.scene.environment, sh = R.shadowMap.autoUpdate; U.uVOn.value = 0; this.scene.overrideMaterial = this.sMat; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.sRT); R.clear(); R.render(this.scene, c); R.setRenderTarget(null); this.scene.overrideMaterial = old; R.shadowMap.autoUpdate = sh;
@@ -422,7 +461,7 @@ export class World {
     const box4 = (l, w) => { const o = []; for (let z = -l / 2; z <= l / 2; z += w) o.push([0, z, w * 0.75]); return o; };
     put(truck, -98, 26, 1.32, { solid: box4(15, 2.6), top: 4 }); put(truck, -101, 38, 1.38, { solid: box4(15, 2.6), top: 4 }); put(van, -90, 52, 2.2, { solid: box4(5, 2), top: 2.2 }); put(pick2, -88, -22, 0.5, { solid: box4(5, 2), top: 2 }); put(pick2, -96, -30, 2.7, { solid: box4(5, 2), top: 2 }); put(cont, -92, -46, 1.2, { solid: box4(6, 2.4), top: 3 }); put(cont, 86, 30, 0.2, { solid: box4(6, 2.4), top: 3 }); put(cont, 86.4, 23, 0.15, { solid: box4(6, 2.4), top: 3 }); put(van, 88, -30, -0.7, { solid: box4(5, 2), top: 2.2 });
     for (const [x, z, y] of [[-86, 19, 0.1], [-86, 23.6, 0.05], [-87, 36, -0.1], [-86, 42, 0], [-84, -34, 0.3], [82, 44, 0.1], [83, -40, -0.1]]) { put(tent, x, z, y + Math.PI / 2, { solid: [[-1.4, -1.4, 0.15], [1.4, 1.4, 0.15], [1.4, -1.4, 0.15], [-1.4, 1.4, 0.15]], top: 3 }); for (let i = 0; i < 4; i++) crowd(x + 1 + R() * 2.4, z - 1.6 + R() * 3.2, 1.2 + R(), 0.2); put(can, x - 0.8, z + 0.7, R() * 6); put(pal, x - 1.6, z - 2.4, R()); }
-    for (const [x, z] of [[-74, -46], [80, -46], [-60, 56], [80, 56]]) { put(tower, x, z, Math.atan2(-x, 8 - z), { solid: [[0, 0, 0.7]], top: 8 }); put(gen, x - 2.4, z + Math.sign(z) * 1.5, R(), { solid: [[0, 0, 0.7]], top: 1.4 }); }
+    for (const l of this.floodPlan()) { const { x, z } = l; put(tower, x, z, Math.atan2(l.tx - x, l.tz - z), { s: 1.25, solid: [[0, 0, 0.9]], top: 10 }); if (!l.pad) continue; put(gen, x - 2.4, z + Math.sign(z) * 1.5, R(), { solid: [[0, 0, 0.7]], top: 1.4 }); }
     for (const x of [-40, 6, 54]) { put(spk, x, -45.4, 0.1); put(spk, x, 56.4, Math.PI); }
     for (let i = 0; i < 16; i++) { put(hay, 78 + (R() - 0.5) * 0.3, -36 + i * 1.45, Math.PI / 2 + (R() - 0.5) * 0.12, { solid: [[0, 0, 0.7]], top: 0.6 }); if (i % 3) put(hay, 78, -35.3 + i * 1.45, Math.PI / 2 + (R() - 0.5) * 0.2, { dy: 0.47 }); }
     for (let i = 0; i < 12; i++) put(hyd, 77.5, -8 + i * 1.9, Math.PI / 2 + (R() - 0.5) * 0.06, { solid: [[-0.5, 0, 0.5], [0.5, 0, 0.5]], top: 1 });
@@ -469,6 +508,7 @@ export class World {
     this.sky.position.copy(cam.position);
     if (cam.position.distanceTo(this.last) > 7) { this.last.copy(cam.position); this.updateLods(cam); }
     this.updateScatter(focus);
+    if (this.timeName === 'night') { const F = this.floodAt(focus.x, focus.z), v = new THREE.Vector3(F[0], Math.max(F[1], 0.42 * Math.hypot(F[0], F[2])), F[2]); if (v.lengthSq() > 1e-4) U.uSunDir.value.lerp(v.normalize(), 0.12).normalize(); this.floodHere = F[3]; }
     // Shadow frustum follows the bike, snapped to texels so edges do not crawl.
     const e = 27, tx = (2 * e) / this.tier.shadow, d = U.uSunDir.value, t = this.sun.target.position;
     const R = new THREE.Vector3(0, 1, 0).cross(d).normalize(), Up = d.clone().cross(R);

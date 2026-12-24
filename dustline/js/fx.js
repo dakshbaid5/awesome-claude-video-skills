@@ -26,10 +26,10 @@ export class FX {
           float sz = mix(ik.z * 0.35, ik.z, 1.0 - exp(-3.2 * a)) * (1.0 + a * 0.9); float r = rn * 6.28 + (fract(rn * 91.7) - 0.5) * t * 0.9; vec2 q = mat2(cos(r), -sin(r), sin(r), cos(r)) * position.xy;
           vL = vec2(r, 0.0); vec4 mv = viewMatrix * vec4(p, 1.0); vG = (p.y + position.y * sz * 0.8) - ic.w; mv.xy += q * sz; mv.z += sz * 0.35; vW = p + (inverse(viewMatrix) * vec4(q * sz, 0.0, 0.0)).xyz;
           float c = floor(fract(rn * 37.3) * 4.0); vU = (position.xy * 0.5 + 0.5) * 0.5 + vec2(mod(c, 2.0), floor(c / 2.0)) * 0.5; vC = ic; vA = smoothstep(0.0, 0.05, a) * pow(1.0 - a, 1.6) * smoothstep(0.6, 3.6, -mv.z) * den; gl_Position = projectionMatrix * mv; vec4 nz = projectionMatrix * vec4(mv.xy, min(mv.z + sz * 0.95, -0.12), 1.0); gl_Position.z = nz.z / nz.w * gl_Position.w; }`,
-      fragmentShader: `uniform sampler2D tPuff; uniform vec3 uSunC, uAmb, uSunDir, uHaze, uHazeSun; uniform float uSunVis, uFog; varying vec2 vU, vL; varying vec4 vC; varying float vA, vG; varying vec3 vW;
+      fragmentShader: `uniform sampler2D tPuff; uniform vec3 uSunC, uAmb, uSunDir, uHaze, uHazeSun; uniform float uSunVis, uFog, uNight; varying vec2 vU, vL; varying vec4 vC; varying float vA, vG; varying vec3 vW;
         void main(){ vec4 t = texture2D(tPuff, vU); float a = t.b * vA * smoothstep(-0.30, 0.30, vG); if (a < 0.003) discard; vec2 n = t.rg * 2.0 - 1.0; n = mat2(cos(vL.x), sin(vL.x), -sin(vL.x), cos(vL.x)) * n;
           vec3 N = normalize(vec3(n, 0.55)); vec3 s = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); vec3 V = normalize(vW - cameraPosition); float fw = pow(max(dot(V, uSunDir), 0.0), 5.0);
-          float l = 0.34 + 0.66 * max(dot(N, s), 0.0); vec3 c = vC.rgb * (uSunC * uSunVis * (l * 0.30 + fw * 0.75 * (1.0 - t.b * 0.55)) + uAmb);
+          float l = 0.34 + 0.66 * max(dot(N, s), 0.0); vec3 c = vC.rgb * (uSunC * uSunVis * (l * 0.30 + fw * (uNight > 0.5 ? 0.12 : 0.75) * (1.0 - t.b * 0.55)) + uAmb);
           float f = 1.0 - exp(-uFog * distance(vW, cameraPosition));  c = mix(c, mix(uHaze, uHazeSun, fw), f); gl_FragColor = vec4(c * a, a); }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; scene.add(this.mesh);

@@ -30,6 +30,10 @@ export const TIMES = {
     sky: 'sky_noon', el: 47.9, sun: [1.0, 0.95, 0.87], sunI: 8.6, env: 0.95, skyGain: 1.0, exposure: 0.60,
     haze: [0.60, 0.70, 0.86], hazeSun: [0.95, 0.94, 0.92], fog: 0.00016, disc: [0, 0, 0],
   },
+  night: { // floodlit: the "sun" becomes whichever lamps light each point, looked up in a baked light map
+    sky: 'sky_golden', el: 33, az: 2.2, sun: [1.0, 0.92, 0.80], sunI: 9.0, dl: 0.4, env: 1.5, skyGain: 0.80, exposure: 1.0,
+    haze: [0.020, 0.027, 0.046], hazeSun: [0.030, 0.037, 0.058], fog: 0.00030, disc: [9, 10, 12],
+  },
 };
 
 // Wider, denser shadow filter than the stock five taps.
@@ -46,6 +50,7 @@ export const U = {
   uMaps: { value: null },       // near: r track mask, g golden shadow, b noon shadow
   uAO: { value: null },         // near: r ambient occlusion, g golden terrain-only shadow, b noon terrain-only
   uFarMaps: { value: null },    // far: r ao, g golden, b noon
+  uNight: { value: 0 }, uFlood: { value: null }, uFlC: { value: new THREE.Color(1, 1, 1) }, uMoon: { value: new THREE.Color(0.62, 0.82, 1.25) }, // night: rgb = summed direction, a = brightness
   uTOD: { value: new THREE.Vector2(1, 0) }, // selects golden / noon channel
   uFocus: { value: new THREE.Vector3() },   // centre of the dynamic shadow map
   uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uFP: { value: new THREE.Vector4(0, 0, 0, 0) }, uCheer: { value: 0 },
@@ -56,6 +61,8 @@ const COMMON = /* glsl */`
 uniform vec3 uSunDir, uHaze, uHazeSun; uniform float uFog, uTime;
 uniform sampler2D uMaps, uAO; uniform vec2 uTOD; uniform vec3 uFocus;
 varying vec3 vWP;
+uniform float uNight; uniform sampler2D uFlood; uniform vec3 uFlC, uMoon;
+vec4 floodAt(vec3 wp){ vec2 u = wp.xz / 1024.0 + 0.5; if (uNight < 0.5 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return vec4(0.0); return texture2D(uFlood, u); }
 float gBakedSun = 1.0; float gBakedAO = 1.0;
 uniform mat4 uVM; uniform highp sampler2DShadow uVS; uniform float uVOn;
 float venueSun(vec3 wp){ if (uVOn < 0.5) return 1.0; vec3 p = (uVM * vec4(wp, 1.0)).xyz; if (p.x < 0.005 || p.x > 0.995 || p.y < 0.005 || p.y > 0.995 || p.z > 1.0) return 1.0;
@@ -68,7 +75,7 @@ void bakedLight(vec3 wp, vec2 off){
     float w = smoothstep(26.0, 34.0, distance(wp.xz, uFocus.xz));
     gBakedSun = mix(max(all, terr), all, w); gBakedAO = a.r;
   }
-  gBakedSun = min(gBakedSun, venueSun(wp));
+  gBakedSun = uNight > 0.5 ? 1.0 : min(gBakedSun, venueSun(wp));
 }
 vec3 aerial(vec3 col, vec3 wp){
   vec3 v = wp - cameraPosition; float d = length(v); v /= max(d, 1e-3);
@@ -110,9 +117,9 @@ export function patch(mat, opts = {}) {
     if (opts.fMetal) f = f.replace('#include <metalnessmap_fragment>', opts.fMetal);
     const L = THREE.ShaderChunk.lights_fragment_begin.replace(
       'getDirectionalLightInfo( directionalLight, directLight );',
-      'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= gBakedSun;');
+      'getDirectionalLightInfo( directionalLight, directLight );\n if (uNight > 0.5) { vec4 F = floodAt(vWP); vec3 md = vec3(-0.49, 0.54, 0.68); directLight.direction = normalize((viewMatrix * vec4(F.xyz + md * 0.03, 0.0)).xyz); directLight.color = uFlC * F.a + uMoon; }\n directLight.color *= gBakedSun;');
     f = f.replace('#include <lights_fragment_begin>', L + (opts.fLight || ''));
-    f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gBakedAO; reflectedLight.indirectSpecular *= gBakedAO;' + (opts.fAO || ''));
+    f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gBakedAO; reflectedLight.indirectSpecular *= gBakedAO; if (uNight > 0.5) reflectedLight.indirectDiffuse += diffuseColor.rgb * gBakedAO * uFlC * vec3(1.0, 0.72, 0.52) * floodAt(vWP).a * 0.022;' + (opts.fAO || ''));
     if (opts.sunVis) f = f.replace('#include <common>', '#include <common>\nuniform float uSunVis;');
     s.fragmentShader = f;
     opts.onShader && opts.onShader(s);
