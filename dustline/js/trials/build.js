@@ -34,7 +34,7 @@ export class Course {
   crate(dx, y = 0.35, w = 0.7, h = 0.7) { return this.put({ t: 'crate', x: this.x + dx, y, w, h, d: 16 }); }
   boom(dx = 0, k = 1) { this.deco.push({ t: 'boom', x: this.x + dx, h: this.h, k }); return this; }
   show(t, dx = 0, o = {}) { this.deco.push({ t, x: this.x + dx, h: this.h, ...o }); return this; }
-  /** Ground where a fall counts as a miss, for courses built above the dirt. */ kill1(a, b, y = 0.5) { this.kill.push([this.x + a, this.x + b, this.h + y, this.h]); return this; }
+  /** Ground where a fall counts as a miss, for courses built above the dirt. */ kill1(a, b, y = 1.4) { this.kill.push([this.x + a, this.x + b, this.h + y, this.h]); return this; }
   cpAt(dx) { this.cps.push(this.x + dx); return this; }
   /** Checkpoint, with room to get going again. */
   cp() { this.cps.push(this.x); return this.flat(6); }

@@ -61,9 +61,11 @@ export class Sim {
   wake(x) { this.wx = x; for (const p of this.parts) if (p.q.t !== 'lift') { const m = p.q.x ?? (p.q.x0 + p.q.x1) / 2, on = Math.abs(m - x) < 26 || Math.abs(p.b.getPosition().x - x) < 26; if (p.b.isActive() !== on) p.b.setActive(on); } }
   step(inp) {
     { const x = this.bike.b.getPosition().x; if (Math.abs(x - this.wx) > 3) this.wake(x); }
-    for (const l of this.lifts) { const y0 = l.b.getPosition().y, y1 = this.liftY(l.q, this.t + H); l.b.setLinearVelocity(Vec2(0, (y1 - y0) / H)); }
+    this.drive();
     this.bike.pre(inp); this.w.step(H, 8, 3); this.w.clearForces(); this.t += H; this.bike.post(inp);
   }
+  /** Lifts follow the clock. */
+  drive() { for (const l of this.lifts) { const y0 = l.b.getPosition().y, y1 = this.liftY(l.q, this.t + H); l.b.setLinearVelocity(Vec2(0, (y1 - y0) / H)); } }
   save() { return { t: this.t, d: this.dyn.map((b) => this.get(b)), b: this.bike.save(), l: this.lifts.map((l) => l.b.getPosition().y) }; }
   load(s) { this.t = s.t; this.dyn.forEach((b, i) => this.put(b, s.d[i])); this.lifts.forEach((l, i) => l.b.setTransform(Vec2(l.q.x, s.l[i]), 0)); this.bike.load(s.b); this.wake(s.b.b[0]); }
   /** Put the bike on the ground at x, everything loose back in its place. Pieces behind the rider reset as well. */

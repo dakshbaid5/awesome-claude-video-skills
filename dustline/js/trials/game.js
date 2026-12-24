@@ -82,7 +82,7 @@ async function setCourse(c, quiet) {
   place(0); flags(); void quiet;
 }
 function flags() { world.flagState(course, run.cp); $$('#cps i').forEach((e, i) => e.classList.toggle('on', i < run.cp)); }
-function place(i) { crashT = 0; rag.p = null; sim.spawn(course.cps[i] || 0); accum = 0; for (let k = 0; k < 90; k++) sim.step({ thr: 0, brk: 0.35, lean: 0, hop: false }); sim.t = run.t; sim.bike.events.length = 0; A = B = snap(); movers.update(); C.cut = true; $('#crash').classList.remove('on'); rider.trick = null; }
+function place(i) { crashT = 0; rag.p = null; sim.spawn(course.cps[i] || 0); accum = 0; for (let k = 0; k < 90; k++) { sim.t = run.t; sim.step({ thr: 0, brk: 0.35, lean: 0, hop: false }); } sim.t = run.t; sim.bike.events.length = 0; A = B = snap(); movers.update(); C.cut = true; $('#crash').classList.remove('on'); rider.trick = null; }
 async function start(c) {
   await setCourse(c); state = 'play'; document.body.dataset.state = 'play'; show(null); audio.start && audio.start(); $('#cname').textContent = c.name; bar(); restart(true); $('#hint').classList.add('on'); setTimeout(() => $('#hint').classList.remove('on'), 9000); canvas.focus();
 }
@@ -114,7 +114,7 @@ const fwd = () => V(Math.sin(course.at[2]), 0, Math.cos(course.at[2])), vel3 = (
 function simulate(dt) {
   accum = Math.min(accum + dt, 0.06); const b = sim.bike, I = run.done ? { thr: 0, brk: 0.55, lean: 0, hop: false } : run.live ? inp : { thr: 0, brk: 0.35, lean: inp.lean * 0.4, hop: false };
   while (accum >= H) {
-    accum -= H; A = B; sim.step(I); B = snap(); if (run.live && !run.done) { run.t += H; while (run.rec.length * 0.05 <= run.t && run.rec.length < 6000) run.rec.push([B.x, B.y, B.a, b.F.c, b.R.c, b.lean, b.cr, b.thr].map((v) => Math.round(v * 1000) / 1000)); }
+    accum -= H; A = B; if (state === 'play' && !run.live) sim.t = 0; sim.step(I); B = snap(); if (run.live && !run.done) { run.t += H; while (run.rec.length * 0.05 <= run.t && run.rec.length < 6000) run.rec.push([B.x, B.y, B.a, b.F.c, b.R.c, b.lean, b.cr, b.thr].map((v) => Math.round(v * 1000) / 1000)); }
     for (const e of b.events) event(e); b.events.length = 0; if (crashT) return;
     if (run.live && !run.done) { if (B.x >= course.end) finish(); const n = course.cps[run.cp + 1]; if (n !== undefined && B.x > n) { run.cp++; flags(); say('Checkpoint', `${run.cp} of ${course.cps.length - 1}`, 'quiet'); audio.play('trick_ding', 0.55); cheer = Math.max(cheer, 0.5); rumble(0.1, 0.4, 90); } }
     run.wheel = b.wheelie || (run.wheel > 12 ? (say('Wheelie', run.wheel.toFixed(0) + ' m', 'hot'), 0) : 0);
@@ -190,7 +190,7 @@ function frame(now) {
 function tick(dt, draw) {
   slowT = Math.max(0, slowT - dt); slow = damp(slow, slowT > 0 ? 0.35 : 1, 8, dt); const paused = state === 'pause', g = paused ? 0 : dt * slow; time += dt; if (state !== 'play') padMenu(dt); if (state === 'play') readInput(); else Object.assign(inp, { thr: 0, brk: 0, lean: 0, hop: false });
   if (state === 'play' && !run.live && !run.done) { run.count -= dt; const n = Math.ceil(run.count / 0.5); const el = $('#count'); if (run.count <= 0) { run.live = true; el.textContent = 'Go'; el.className = 'on go'; audio.play('trick_ding', 0.8, 1.5); setTimeout(() => { el.className = ''; }, 500); } else if (n <= 3) { if (el.textContent !== String(n) || el.className !== 'on') { el.textContent = n; el.className = 'on'; audio.play('ui_click', 0.6); } } else el.className = ''; }
-  if (!paused) { if (!crashT) simulate(g); else { accum = Math.min(accum + g, 0.05); while (accum >= H) { accum -= H; sim.w.step(H, 4, 2); sim.t += H; if (run.live && !run.done) run.t += H; } } movers.update(); }
+  if (!paused) { if (!crashT) simulate(g); else { accum = Math.min(accum + g, 0.05); while (accum >= H) { accum -= H; sim.drive(); sim.w.step(H, 4, 2); sim.t += H; if (run.live && !run.done) run.t += H; } } movers.update(); }
   const b = sim.bike, t = clamp(accum / H, 0, 1); let S = mixS(A, B, crashT ? 1 : t), s = pose(S), r, body = null;
   if (crashT && !paused) {
     crashT += dt; if (rag.p) { rag.step(g); for (const h of rag.hits) if (h.v > 3) { audio.play(h.k === 'bike' ? 'crash_2' : 'land_thud_1', clamp(h.v / 14, 0.1, 0.8), 0.9 + Math.random() * 0.3, 0.22); if (h.v > 4 && crashT > (rag.puffT || 0) && !field.onRamp) { rag.puffT = crashT + 0.09; const u = h.k === 'bike' ? rag.bike.v : rag.vel(); fx.burst(h.p.toArray(), [u.x, u.y, u.z], clamp(h.v / 18, 0.1, 0.45), 0.42); } } rag.hits.length = 0; }

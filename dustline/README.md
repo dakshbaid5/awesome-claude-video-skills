@@ -2,6 +2,16 @@
 
 Freestyle motocross and racing in the browser: three rival riders on the same physics as you, a red desert canyon, two steel kickers, dirt landings and a 1.7 km track. No build step.
 
+The folder holds two games that share their models and terrain: Dustline (`index.html`, open world) and **Dustline Trials** (`trials.html`, side-on).
+
+## Dustline Trials
+
+Ten side-on courses over logs, containers, rope bridges, see-saws, boulders and loops, with checkpoints, faults, medals and a rival ghost. Open http://localhost:8000/trials.html.
+
+W gas, S brake, A and D lean, hold and release Space to hop, Backspace back to the checkpoint, R restart. Xbox controllers and touch work too.
+
+Courses are lists of pieces in `js/trials/courses.js`; the bike is a 2D rigid-body model in `js/trials/phys.js`.
+
 ## Run it
 
 ```

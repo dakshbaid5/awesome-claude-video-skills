@@ -55,7 +55,7 @@ export const COURSES = [
     .flat(16).deck([[-6, 0], [0, 2.59]]).container(0).lift(8.6, 3.6, 2.59, 5.2, 6, 0.6).container(11).container(11, 2.59).deck([[17.05, 5.18], [22.5, 2.6]]).container(22.5).deck([[28.5, 2.59], [34, 0]]).kill1(6.4, 10.8).flat(41).cp()
     .crate(0).crate(0.72).barrel(3, 0.32, 0.32).barrel(3.7, 0.32, 0.32).flat(11).car(0, 'pickup').deck([[-4, 0], [0.12, 1.02]]).flat(13).cp()
     .kick(4, 1).bridge(12, 0.7).gap(12, 6).flat(6).pipe(0, 0.6).flat(9).cp()
-    .lift(3, 4, 0.02, 4, 6.5, 0).deck([[5.15, 4], [14, 4], [20, 5.2]]).kill1(5.3, 24).flat(20).boom().gap(6, 4).land(0.5, 0).deck([[0, 3.6], [9, 0]]).flat(18).finish() },
+    .lift(3, 4, 0.02, 4, 6.5, 0).deck([[5.15, 4], [14, 4], [20, 5.2]]).kill1(5.3, 24).flat(20).boom().gap(4.6, 4).land(0.5, 0).deck([[0, 4.5], [2.5, 4.3], [15, 0]]).kill1(-0.6, 8, 1.5).flat(24).finish() },
 
   { id: 'scrap', name: 'Scrapyard', level: 3, time: 'golden', tip: 'Hop, land on the back wheel, keep the front light.', ...at(6), make: (c) => c
     .flat(16).tyre(0, 0.75).tyre(1.9, 0.85).flat(9).car(0, 'pickup').tyre(-0.75, 0.6).flat(12).cp()
@@ -65,16 +65,16 @@ export const COURSES = [
     .hill(6, 1.6).gap(5, 6).flat(3).tyre(-1.2, 0.5).gap(5, 6).flat(4).boom().kick(5, 1.4).drop(2, 0.4).land(14, 3.4).flat(10).finish() },
 
   { id: 'steel', name: 'High Steel', level: 3, time: 'night', tip: 'Ten metres up. Brake early, hop late.', ...at(8), make: (c) => c
-    .flat(16).deck([[0, 0], [8, 2.6], [12, 2.6]]).deck([[14, 2.6], [18, 3.6], [22, 3.6]]).deck([[24.6, 3.6], [30, 3.6]]).kill1(9, 62).flat(30).deck([[2, 4.3], [7, 4.3]]).lift(9.7, 3.6, 4.3, 7.6, 6, 0.1).deck([[12.2, 7.6], [18, 7.6]]).cpAt(15)
+    .flat(16).deck([[0, 0], [8, 2.6], [12, 2.6]]).deck([[14, 2.6], [18, 3.6], [22, 3.6]]).deck([[24.6, 3.6], [30, 3.6]]).kill1(9, 69).flat(30).deck([[2, 4.3], [14, 4.3]]).flat(7).cpAt(3).lift(9.6, 4.8, 4.3, 7.65, 7, 0.1).deck([[12.2, 7.6], [18, 7.6]]).cpAt(15)
     .deck([[20.5, 7.6], [23, 7.6]]).deck([[25.5, 7.6], [28, 7.6]]).deck([[30.5, 7.0], [38, 7.0]]).flat(33).cpAt(2.4).kill1(-3, 60)
     .deck([[8, 7.0], [9.5, 7.3], [10.8, 7.9]]).deck([[16, 6.6], [24, 6.0]]).deck([[25.8, 6.7], [31, 6.7]]).deck([[31.02, 7.3], [35.5, 7.3]], { wall: 1 }).cpAt(33)
-    .deck([[38.4, 6.4], [43, 6.4], [49, 7.8]]).flat(56).boom().deck([[2, 5.6], [18, 0]]).flat(28).finish() },
+    .deck([[38.4, 6.4], [43, 6.4], [49, 7.8]]).flat(56).boom().deck([[2, 5.6], [18, 0]]).kill1(4, 12, 1.4).flat(28).finish() },
 
   { id: 'spine', name: "Devil's Spine", level: 4, time: 'golden', tip: 'Nobody clears this on the first day.', ...at(9), make: (c) => c
     .flat(16).rock(0, 'boulder_04', 0.9).rock(2.7, 'boulder_04', 1.3).flat(10).hill(5, 2).gap(4, 7).flat(2.2).gap(4.5, 7).flat(2.6).cp()
-    .rock(2, 'boulder_04', 1.0).flat(5).gap(5, 7).flat(3).drop(1.2).flat(7).box(0, 3, 1.0, { look: 'pallets' }).box(3, 3, 1.9, { look: 'pallets' }).flat(12).cp()
-    .seesaw(4, 6, 1.1, -0.36).flat(10).tyre(0, 0.9).tyre(2.2, 1.0).flat(9).hill(5, 1.8).bridge(14, 2).gap(14, 8).flat(5).cp()
-    .rock(1, 'boulder_03', 0.9).rock(3.8, 'boulder_04', 1.3).rock(7, 'boulder_04', 1.45).flat(12).gap(5.5, 8).flat(2.4).gap(4, 8).flat(2.4).hill(4, 1).flat(4).cp()
+    .rock(2, 'boulder_04', 0.75).flat(8).gap(4.2, 7).flat(3).drop(1.2).flat(7).box(0, 3, 1.0, { look: 'pallets' }).box(3, 3, 1.9, { look: 'pallets' }).flat(12).cp()
+    .seesaw(6, 6, 1.1).flat(10).tyre(0, 0.9).tyre(2.2, 1.0).flat(9).hill(5, 1.8).bridge(14, 2).gap(14, 8).flat(5).cp()
+    .rock(1, 'boulder_03', 0.9).rock(3.8, 'boulder_04', 1.1).rock(7.4, 'boulder_04', 1.2).flat(14).gap(5.5, 8).flat(2.4).gap(4, 8).flat(2.4).hill(4, 1).flat(4).cp()
     .flat(8).kick(6, 2.2).gap(10, 8).drop(0.8).flat(5).log(0, 0.42).flat(5).car(0, 'pickup').tyre(-0.7, 0.55).flat(12).cp()
     .hill(9, 3.4).flat(3).gap(4, 7).flat(3).boom(0, 1.5).kick(5, 1.6).drop(3, 0.5).land(18, 5).flat(10).finish() },
 ].map((m) => new Course(m, m.make));
