@@ -84,8 +84,9 @@ export class Bike {
     const ax = Math.cos(this.h), az = -Math.sin(this.h), wx = -this.dth * ax, wz = -this.dth * az;
     const vx = this.vel[0] - wz * ry, vy = this.vel[1] + wz * rx - wx * rz, vz = this.vel[2] + wx * ry;
     const vn = vx * n[0] + vy * n[1] + vz * n[2], cd = -vn / an;
-    let F = s.k * c + s.k3 * c * c * c + (cd > 0 ? s.dc : s.dr) * cd;
-    if (c > s.travel) { const o2 = c - s.travel; F += 95000 * o2 + 2600 * Math.max(0, cd); if (!w.bott && cd > 2.2) { w.bott = true; this.emit('bottom', { v: cd, front: isF }); } }
+    const deep = Math.min(1, c / s.travel); // position-sensitive rebound: the deeper the stroke, the slower it comes back
+    let F = s.k * c + s.k3 * c * c * c + (cd > 0 ? s.dc : s.dr * (1 + 1.6 * deep * deep)) * cd;
+    if (c > s.travel) { const o2 = c - s.travel; F += (cd > 0 ? 95000 : 24000) * o2 + 3800 * Math.max(0, cd); if (!w.bott && cd > 2.2) { w.bott = true; this.emit('bottom', { v: cd, front: isF }); } }
     else if (c < s.travel * 0.7) w.bott = false;
     F = cl(F, 0, 21000);
     w.on = true; w.N = F; w.cd = cd; w.c = Math.min(c, s.travel);
@@ -204,7 +205,7 @@ export class Bike {
       if (nOn === 0) {
         // pitch: rider torque on the bars and pegs, plus the gyroscopic kick of gas and rear brake
         this.dth += (R.w - w0) * 0.62 * 0.35 / S.Ip * 6;
-        if (Math.abs(I.lean) > 0.12) {
+        if (Math.abs(gLean) > 0.12) {
           let t = I.lean * 5.5, k = 3.1;
           if (this.assist && Math.abs(I.lean) > 0.6 && this.landing && lt < 1.7) { // spot the landing: pace the rotation so it comes round on touchdown
             const n = this.landing.n, sl = Math.asin(cl(-(n[0] * hf[0] + n[2] * hf[2]), -1, 1)), s = Math.sign(I.lean); const rem = (((sl + 0.04 - this.th) * s) % TAU + TAU) % TAU, T = Math.max(lt - 0.05, 0.05);

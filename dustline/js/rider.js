@@ -62,6 +62,11 @@ export class Rider {
     if (m.roughnessMap) m.roughness = 1; for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 12;
     dusty(m, { base: /boot/i.test(n) ? 0.12 : 0.0, key: 'rider' + n + col, ao: col }); m.needsUpdate = true;
   }
+  /** Helmet camera: the head stops drawing but keeps casting its shadow. */
+  firstPerson(on) {
+    if (this.fp === on) return; this.fp = on;
+    this.root.traverse((o) => { if (o.isMesh && /helmet|lens|skin/i.test(o.material.name)) { o.material.colorWrite = o.material.depthWrite = !on; } });
+  }
   setWorld(n, q) { const b = this.B[n]; if (!b) return; const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); b.quaternion.copy(pq.multiply(q)); b.updateMatrixWorld(true); }
   aim(n, dir, pole) { this.setWorld(n, basisQ(dir, pole).multiply(this.rest[n].off)); }
   limb(a, b, end, target, pole) { // two-bone IK; end rotation handled by the caller

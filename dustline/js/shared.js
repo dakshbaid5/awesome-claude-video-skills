@@ -19,7 +19,7 @@ export const TIERS = {
 const vs0 = new THREE.DepthTexture(1, 1); vs0.compareFunction = THREE.LessEqualCompare;
 export const TIMES = {
   golden: {
-    sky: 'sky_golden', el: 14, sun: [1.0, 0.75, 0.48], sunI: 10.5, env: 0.92, skyGain: 0.80, exposure: 0.70,
+    sky: 'sky_golden', el: 14, sun: [1.0, 0.75, 0.48], sunI: 10.5, env: 0.92, skyGain: 0.80, exposure: 0.80,
     haze: [0.60, 0.62, 0.66], hazeSun: [1.9, 1.32, 0.74], fog: 0.00026, disc: [60, 44, 26],
   },
   noon: {
@@ -44,7 +44,7 @@ export const U = {
   uFarMaps: { value: null },    // far: r ao, g golden, b noon
   uTOD: { value: new THREE.Vector2(1, 0) }, // selects golden / noon channel
   uFocus: { value: new THREE.Vector3() },   // centre of the dynamic shadow map
-  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 },
+  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uCheer: { value: 0 },
   uWind: { value: new THREE.Vector2(0.8, 0.35) },
 };
 

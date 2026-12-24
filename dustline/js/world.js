@@ -106,7 +106,7 @@ void ground(out vec3 alb){
   // large-scale colour drift keeps the desert from tiling
   vec3 red = vec3(1.10, 0.86, 0.72), pale = vec3(1.20, 1.10, 0.98);
   alb *= mix(red, pale, smoothstep(0.25, 0.8, big * 0.6 + n1 * 0.4)) * (0.82 + 0.36 * mix(n2, n3, 0.35));
-  { float damp = smoothstep(0.40, 0.72, n1 * 0.55 + n2 * 0.30 + rutW * 0.30); alb *= mix(vec3(1.0), mix(vec3(0.98, 0.90, 0.84), vec3(0.62, 0.52, 0.47), damp), trk); alb *= 1.0 + clamp(rut, -1.0, 0.5) * vec3(0.40, 0.42, 0.44); gBakedSun *= micro; gBakedAO *= 1.0 + clamp(rut, -1.0, 0.0) * 0.35; }
+  { float damp = smoothstep(0.40, 0.72, n1 * 0.55 + n2 * 0.30 + rutW * 0.30); alb *= mix(vec3(1.0), mix(vec3(0.98, 0.90, 0.84), vec3(0.74, 0.65, 0.60), damp), trk); alb *= 1.0 + clamp(rut, -1.0, 0.5) * vec3(0.40, 0.42, 0.44); gBakedSun *= micro; gBakedAO *= 1.0 + clamp(rut, -1.0, 0.0) * 0.35; }
   if (wCl > 0.01) { float band = vno(vec2(wp.y * 0.55 + n1 * 3.0, 3.0)); alb *= mix(1.0, 0.72 + 0.55 * band, b.w); }
   // detail normals
   float dn = 1.0 - smoothstep(22.0, 130.0, dist);
@@ -399,9 +399,48 @@ export class World {
         this.lods.push(this.addLod(L2, mat, items, L2.length > 1 ? [28, 900] : [900], true));
       }
     };
-    this.pendingProps = wait;
+    this.pendingProps = async () => { await wait(); await this.buildVenue(); };
     this.buildBanners(pl, pr, top, dir, tube, box, gy);
     for (const k in parts) { const g = mergeGeometries(parts[k]); if (k === 'deck' || k === 'steel' || k === 'rust') { /* tangent frame comes from derivatives */ } const m = new THREE.Mesh(g, M[k]); m.castShadow = m.receiveShadow = true; m.layers.enable(1); this.scene.add(m); }
+  }
+  /** Everything around the riding area: grandstands and crowd, barriers, paddock, light towers. */
+  async buildVenue() {
+    let info; try { const r = await fetch(A + 'geo/venue.json'); if (!r.ok) return; info = await r.json(); } catch { return; }
+    const [v, p] = await Promise.all([geometries('venue.glb'), geometries('people.glb')]); Object.assign(v, p); const f = this.field, R = rng(2027), sets = {}; const tex = {};
+    const names = Object.keys(info).filter((n) => v[`${n}_0`]); const has = (re) => names.filter((n) => re.test(n));
+    const gy = (x, z) => f.terrain(x, z), put = (n, x, z, yaw, o = {}) => { if (!n || !info[n]) return; (sets[n] ||= []).push({ x, z, y: (o.y ?? gy(x, z)) + (o.dy || 0), yaw, s: o.s || 1, c: o.c }); if (o.solid) for (const [dx, dz, r] of o.solid) { const c = Math.cos(yaw), s = Math.sin(yaw); f.addSolid(x + dx * c + dz * s, z - dx * s + dz * c, r, gy(x, z) + (o.top || 3)); } };
+    const pick = (l) => l[Math.floor(R() * l.length)], P = (re) => has(re)[0];
+    const seats = has(/^person.*(sit|seat)/), cheer = has(/^person.*(cheer|clap|arms|point|phone|film)/), stand = names.filter((n) => /^person/.test(n) && !seats.includes(n)), bar = P(/barrier(?!.*(plastic|water))/), hyd = P(/(plastic|water).*barrier|barrier.*(plastic|water)/), stands = P(/bleacher|grandstand/), truck = P(/^(truck|transporter)/), tent = P(/tent|canopy/), tower = P(/tower/), gen = P(/generator/), hay = P(/hay/), pal = P(/pallet/), cont = P(/container/), pick2 = P(/pickup/), van = P(/^van/), can = P(/can$|jerry|fuel/), spk = P(/speaker|pa_/);
+    const wall = (x0, x1, z, yaw) => { for (let x = x0; x < x1; x += 2.32) { put(bar, x + 1.16, z + (R() - 0.5) * 0.08, yaw + (R() - 0.5) * 0.04, { solid: [[-0.6, 0, 0.62], [0.6, 0, 0.62]], top: 1.1 }); } };
+    wall(-58, 78, -41.6, 0); wall(-36, 78, 52.4, Math.PI);
+    const crowd = (x, z, yaw, k = 1) => put(R() < 0.55 * k && cheer.length ? pick(cheer) : pick(stand), x, z, yaw + (R() - 0.5) * 0.7, { s: 0.95 + R() * 0.09, c: R() });
+    for (let x = -52; x < 74; x += 0.62) { const d = 0.55 + 0.45 * Math.sin(x * 0.21); if (R() < 0.55 + d * 0.4) crowd(x + (R() - 0.5) * 0.3, -42.5 - R() * 0.3, 0); if (R() < d * 0.75) crowd(x + (R() - 0.5) * 0.5, -43.5 - R() * 0.7, 0); }
+    for (let x = -32; x < 74; x += 0.8) if (R() < 0.45 + 0.4 * Math.sin(x * 0.17)) crowd(x + (R() - 0.5) * 0.5, 53.4 + R() * 1.1, Math.PI);
+    const st = info[stands] || {}, rows = st.rows || [[0.45, 1.4], [0.85, 0.7], [1.25, 0], [1.65, -0.7], [2.05, -1.4]], sw = (st.size || [8, 2.4, 4])[0];
+    for (let i = 0; i < 7; i++) for (const [z, yaw] of i < 5 ? [[-49.5, 0], [60, Math.PI]] : [[-49.5, 0]]) { const x = -26 + i * (sw + 1.2) + (z > 0 ? 8 : 0), y = gy(x, z); put(stands, x, z, yaw); if (seats.length) for (const [sy, sz] of rows) for (let u = -sw / 2 + 0.5; u < sw / 2 - 0.4; u += 0.58) if (R() < 0.8) { const s = Math.cos(yaw); if (R() < 0.12 && cheer.length) put(pick(cheer), x + u * s, z + (sz + 0.3) * s, yaw + (R() - 0.5) * 0.4, { y: y + sy - 0.42, c: R() }); else put(pick(seats), x + u * s, z + sz * s, yaw + (R() - 0.5) * 0.5, { y: y + sy, c: R() }); } }
+    // paddock behind the start of the run-in
+    const box4 = (l, w) => { const o = []; for (let z = -l / 2; z <= l / 2; z += w) o.push([0, z, w * 0.75]); return o; };
+    put(truck, -98, 26, 1.32, { solid: box4(15, 2.6), top: 4 }); put(truck, -101, 38, 1.38, { solid: box4(15, 2.6), top: 4 }); put(van, -90, 52, 2.2, { solid: box4(5, 2), top: 2.2 }); put(pick2, -88, -22, 0.5, { solid: box4(5, 2), top: 2 }); put(pick2, -96, -30, 2.7, { solid: box4(5, 2), top: 2 }); put(cont, -92, -46, 1.2, { solid: box4(6, 2.4), top: 3 }); put(cont, 86, 30, 0.2, { solid: box4(6, 2.4), top: 3 }); put(cont, 86.4, 23, 0.15, { solid: box4(6, 2.4), top: 3 }); put(van, 88, -30, -0.7, { solid: box4(5, 2), top: 2.2 });
+    for (const [x, z, y] of [[-86, 19, 0.1], [-86, 23.6, 0.05], [-87, 36, -0.1], [-86, 42, 0], [-84, -34, 0.3], [82, 44, 0.1], [83, -40, -0.1]]) { put(tent, x, z, y + Math.PI / 2, { solid: [[-1.4, -1.4, 0.15], [1.4, 1.4, 0.15], [1.4, -1.4, 0.15], [-1.4, 1.4, 0.15]], top: 3 }); for (let i = 0; i < 4; i++) crowd(x + 1 + R() * 2.4, z - 1.6 + R() * 3.2, 1.2 + R(), 0.2); put(can, x - 0.8, z + 0.7, R() * 6); put(pal, x - 1.6, z - 2.4, R()); }
+    for (const [x, z] of [[-74, -46], [80, -46], [-60, 56], [80, 56]]) { put(tower, x, z, Math.atan2(-x, 8 - z), { solid: [[0, 0, 0.7]], top: 8 }); put(gen, x - 2.4, z + Math.sign(z) * 1.5, R(), { solid: [[0, 0, 0.7]], top: 1.4 }); }
+    for (const x of [-40, 6, 54]) { put(spk, x, -45.4, 0.1); put(spk, x, 56.4, Math.PI); }
+    for (let i = 0; i < 16; i++) { put(hay, 78 + (R() - 0.5) * 0.3, -36 + i * 1.45, Math.PI / 2 + (R() - 0.5) * 0.12, { solid: [[0, 0, 0.7]], top: 0.6 }); if (i % 3) put(hay, 78, -35.3 + i * 1.45, Math.PI / 2 + (R() - 0.5) * 0.2, { dy: 0.47 }); }
+    for (let i = 0; i < 12; i++) put(hyd, 77.5, -8 + i * 1.9, Math.PI / 2 + (R() - 0.5) * 0.06, { solid: [[-0.5, 0, 0.5], [0.5, 0, 0.5]], top: 1 });
+    // materials per atlas; the crowd hops and sways in the vertex shader
+    const load = (a) => (tex[a] ||= Promise.all([texture(`${a}_d.webp`, { dir: 'venue/', srgb: true, repeat: true, aniso: 8 }), texture(`${a}_n.webp`, { dir: 'venue/', repeat: true, aniso: 8 }), texture(`${a}_m.webp`, { dir: 'venue/', repeat: true, aniso: 4 }).catch(() => null)])), mats = {};
+    const matOf = async (n) => { const i = info[n], per = /^person/.test(n), k = i.atlas + (per ? 'c' + (cheer.includes(n) ? 1 : 0) : '') + (i.doubleSided ? 'd' : ''); if (mats[k]) return mats[k]; const [d, nm, mm] = await load(i.atlas);
+      const m = new THREE.MeshStandardMaterial({ map: d, roughness: 1, metalness: mm ? 1 : 0, side: i.doubleSided ? THREE.DoubleSide : THREE.FrontSide });
+      return (mats[k] = patch(m, { baked: 'object', bakedOffset: 0.9, key: 'venue' + (per ? (cheer.includes(n) ? 2 : 1) : 0) + (mm ? 'm' : ''), uniforms: { tNR: { value: nm }, tMM: { value: mm }, uCheer: U.uCheer }, vHead: 'uniform float uCheer;',
+        vMain: per ? `{ vec3 o = vec3(instanceMatrix[3]); float ph = fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 437.5); float t = uTime * (1.1 + ph * 0.8) + ph * 40.0; float h = clamp(position.y - 0.4, 0.0, 1.4); transformed.x += sin(t) * 0.014 * h; transformed.z += sin(t * 0.7 + 2.0) * 0.012 * h; float j = max(0.0, uCheer * 1.5 - ph * 0.6); transformed.y += abs(sin(uTime * (6.0 + ph * 3.0) + ph * 20.0)) * 0.13 * min(j, 1.0) * ${cheer.includes(n) ? '1.0' : '0.35'}; }` : '',
+        fHead: `uniform sampler2D tNR, tMM; vec3 pbrT(){ return texture2D(tNR, vMapUv).rgb; } mat3 cotan(vec3 N, vec3 p, vec2 uv){ vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, N), f = cross(N, a); vec3 T = e * c.x + f * d.x, B = e * c.y + f * d.y; float i = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-12)); return mat3(T * i, B * i, N); }`,
+        fRough: 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
+        fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
+    for (const n in sets) {
+      const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), size = L[0].boundingSphere.radius;
+      const items = sets[n].map((q) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y - 0.01, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, 0)), new THREE.Vector3(q.s, q.s, q.s)), x: q.x, y: q.y, z: q.z, s: 1 }));
+      this.lods.push(this.addLod(L, mat, items, L.length === 1 ? [900] : L.length === 2 ? [per ? 17 : size * 9, 900] : [size * 5, size * 16, 1600], true));
+      const sh = new THREE.InstancedMesh(L[Math.min(1, L.length - 1)], this.shadowProxy ||= new THREE.MeshBasicMaterial(), items.length); items.forEach((q, i) => sh.setMatrixAt(i, q.m)); sh.layers.set(1); sh.frustumCulled = false; this.scene.add(sh);
+    }
   }
   buildBanners(pl, pr, top, dir, tube, box, gy) {
     const cv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 12; return t; };

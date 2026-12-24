@@ -107,7 +107,7 @@ body::before{top:0;transform:translateY(-101%)}body::after{bottom:0;transform:tr
   <div><h1 class="title">Dustline</h1><p>Freestyle motocross in a red desert canyon.</p></div>
   <div>
     <div class="modes"><button data-mode="free">Free ride <small id="bFree"></small></button><button data-mode="score">Score attack <small id="bScore"></small></button><button data-mode="lap">Track lap <small id="bLap"></small></button></div>
-    <div class="links"><button data-go="challenges">Challenges</button><button data-go="controls">Controls</button><button data-go="settings">Settings</button><button data-go="full">Full screen</button></div>
+    <div class="links"><button data-go="challenges">Challenges</button><button data-go="controls">Controls</button><button data-go="settings">Settings</button><button data-go="full">Full screen</button><button data-go="credits">Credits</button></div>
   </div>
 </section>
 <section class="panel" id="pause"><div class="sheet"><h2>Paused</h2><div class="modes"><button data-go="resume">Resume</button><button data-go="restart">Restart</button><button data-go="replay">Watch replay</button><button data-go="photo">Photo mode</button></div><div class="links"><button data-go="challenges">Challenges</button><button data-go="controls">Controls</button><button data-go="settings">Settings</button><button data-go="menu">Quit to menu</button></div></div></section>
@@ -124,8 +124,14 @@ body::before{top:0;transform:translateY(-101%)}body::after{bottom:0;transform:tr
   <label class="row"><span>Motion blur</span><input type="checkbox" data-opt="blur"></label>
   <label class="row"><span>Riding assist<small>Levels the bike in the air and tames wheelies</small></span><input type="checkbox" data-opt="assist"></label></div>
   <button id="reload">Reload to apply graphics</button><div class="links"><button data-go="back">Back</button></div></div></section>
+<section class="panel" id="credits"><div class="sheet"><h2>Credits</h2>
+  <p>Code, physics, terrain, track, liveries and riding gear made for Dustline. It builds on this work:</p>
+  <p>“2 stroke dirt-bike” and “Dirtbike helmet” by csharp122705, and “Moto Cross Boots” by petar.gachev, from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. All three were remodelled, retextured or rigged here.</p>
+  <p id="venuecred"></p>
+  <p>Ground, rock and plant scans and skies from Poly Haven, body mesh from MakeHuman, and field recordings from freesound.org, all CC0. Drawn with three.js, postprocessing and N8AO.</p>
+  <div class="links"><button data-go="back">Back</button></div></div></section>
 <section class="panel strip" id="replay"><button data-go="playpause">Play / pause</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Replay position"><div class="seg"><button data-speed="0.25">¼×</button><button data-speed="0.5">½×</button><button data-speed="1" class="sel">1×</button></div><div class="seg"><button data-rcam="0" class="sel">Trackside</button><button data-rcam="1">Chase</button><button data-rcam="2">Close</button><button data-rcam="3">Helmet</button></div><button data-go="photo">Photo</button><button data-go="closeOverlay">Back to riding</button></section>
-<section class="panel strip" id="photo"><span>Drag to orbit, scroll to move in</span><label>Zoom <input id="pfov" type="range" min="8" max="78" value="48"></label><label>Blur <input id="pbok" type="range" min="0" max="7" step="0.25" value="3"></label><label>Tilt <input id="prol" type="range" min="-0.6" max="0.6" step="0.01" value="0"></label><button data-go="closeOverlay">Done</button></section>
+<section class="panel strip" id="photo"><span>Drag to orbit, scroll to move in</span><label>Zoom <input id="pfov" type="range" min="8" max="78" value="48"></label><label>Blur <input id="pbok" type="range" min="0" max="5" step="0.1" value="1.4"></label><label>Tilt <input id="prol" type="range" min="-0.6" max="0.6" step="0.01" value="0"></label><button data-go="closeOverlay">Done</button></section>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>

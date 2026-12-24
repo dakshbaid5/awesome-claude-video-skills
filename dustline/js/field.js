@@ -14,6 +14,7 @@ export class Field {
     }
   }
   _key(x, z) { return (Math.floor(x / this.cell) + 512) * 4096 + Math.floor(z / this.cell) + 512; }
+  addSolid(x, z, r, top) { const k = this._key(x, z); (this.buckets.get(k) || this.buckets.set(k, []).get(k)).push([x, z, r, top]); }
   farH(x, z) {
     const N = this.NF, a = this.far;
     let u = x / this.CF + N / 2 - 0.5, v = z / this.CF + N / 2 - 0.5;
@@ -67,7 +68,7 @@ export class Field {
       const l = this.buckets.get((a + 512) * 4096 + b + 512); if (!l) continue;
       for (const s of l) {
         const dx = x - s[0], dz = z - s[1], d = Math.hypot(dx, dz), R = s[2] + rad;
-        if (d < R && y < this.terrain(s[0], s[1]) + s[2] * 1.5 + 0.3) return { nx: dx / (d || 1), nz: dz / (d || 1), depth: R - d };
+        if (d < R && y < (s[3] ?? this.terrain(s[0], s[1]) + s[2] * 1.5 + 0.3)) return { nx: dx / (d || 1), nz: dz / (d || 1), depth: R - d };
       }
     }
     for (const r of this.ramps) {
