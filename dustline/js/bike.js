@@ -19,10 +19,10 @@ float dustAt(float base){ float n = dn3(vOP * 9.0) * 0.5 + dn3(vOP * 31.0) * 0.3
   return clamp(smoothstep(0.62, 0.20, n - (low * 0.42 + up * 0.20 + base) * uDust * 1.25 + 0.20 * (1.0 - uDust)), 0.0, 1.0) * min(1.0, uDust * 1.6 + base); }
 `;
 /** Add dust, vertex AO and one sun-visibility value for the whole object. */
-export function dusty(mat, { base = 0, key = 'bike', head = '', color = '', offset = [0, 0, 0], ao = true } = {}) {
+export function dusty(mat, { base = 0, key = 'bike', head = '', color = '', offset = [0, 0, 0], ao = true, dirt = dirtU } = {}) {
   mat.vertexColors = ao;
   return patch(mat, {
-    baked: 'none', sunVis: true, key: 'dusty' + key, uniforms: { ...dirtU, uOff: { value: new THREE.Vector3(...offset) } },
+    baked: 'none', sunVis: true, key: 'dusty' + key, uniforms: { ...dirt, uOff: { value: new THREE.Vector3(...offset) } },
     vHead: 'varying vec3 vOP; varying vec3 vON; uniform vec3 uOff;', vMain: 'vOP = position + uOff; vON = normal;',
     fHead: DUST_HEAD + head,
     fMap: `#include <map_fragment>\n${color}\n`,
@@ -32,7 +32,8 @@ export function dusty(mat, { base = 0, key = 'bike', head = '', color = '', offs
 }
 
 export class BikeModel {
-  constructor(scene, tier) {
+  constructor(scene, tier, team = null) {
+    this.team = team; this.dirt = team ? { uDust: { value: 0.3 }, uDustCol: dirtU.uDustCol, uSunVis: { value: 1 } } : dirtU;
     this.root = new THREE.Group(); this.tier = tier; scene.add(this.root); this.g = {};
     for (const k in PIV) this.g[k] = new THREE.Group();
     const G = this.g; this.root.add(G.body, G.steer, G.swing);
@@ -45,7 +46,7 @@ export class BikeModel {
   }
   async load() {
     const k = this.tier.tex === '1k' ? '2k' : this.tier.tex === '4k' ? '4k' : '2k';
-    const [geo, liv, md, mn] = await Promise.all([geometries('bike.glb'), texture(`livery_${k}.webp`, { srgb: true, aniso: 16 }), texture('metal_n.webp', { repeat: true }), texture('rust_n.webp', { repeat: true })]);
+    const [geo, liv, md, mn] = await Promise.all([BikeModel.geo ||= geometries('bike.glb'), texture(this.team ? `livery_${this.team.id}.webp` : `livery_${k}.webp`, { srgb: true, aniso: 16 }), texture('metal_n.webp', { repeat: true }), texture('rust_n.webp', { repeat: true })]);
     const P = (o) => new THREE.MeshPhysicalMaterial(o);
     const S = (o) => new THREE.MeshStandardMaterial(o);
     const defs = {
@@ -53,7 +54,7 @@ export class BikeModel {
       blackplastic: [() => S({ color: 0x0b0c0e, roughness: 0.62 }), 0.02], blackmetal: [() => S({ color: 0x15171b, roughness: 0.36, metalness: 0.75 }), 0.02],
       alu: [() => S({ color: 0xb4b8bd, roughness: 0.36, metalness: 1 }), 0.02], chrome: [() => S({ color: 0xc9ccd1, roughness: 0.17, metalness: 1 }), 0],
       gold: [() => S({ color: 0xd9a33c, roughness: 0.24, metalness: 1 }), 0], tank: [() => S({ color: 0xd8d8d0, roughness: 0.5 }), 0.02],
-      rim: [() => S({ color: 0x0c3bd6, roughness: 0.3, metalness: 0.85 }), 0.02], rubber: [() => S({ color: 0x17171a, roughness: 0.86 }), 0.18],
+      rim: [() => S({ color: this.team ? this.team.paint : 0x0c3bd6, roughness: 0.3, metalness: 0.85 }), 0.02], rubber: [() => S({ color: 0x17171a, roughness: 0.86 }), 0.18],
     };
     const mats = {}; this.mats = mats;
     for (const grp in geo) {
@@ -61,8 +62,8 @@ export class BikeModel {
       for (const { geo: g, mat } of geo[grp]) {
         const id = grp + mat, wheel = grp.endsWith('wheel');
         const [mk, base] = defs[mat] || defs.blackplastic;
-        const m = mats[id] ||= dusty(mk(), { base: wheel && mat === 'rubber' ? 0.34 : base, offset: PIV[grp], key: mat === 'plastic' ? 'pl' : 'st' });
-        g.setAttribute('color', g.attributes.color || g.attributes.color_0); g.translate(-x, -y, -z);
+        const m = mats[id] ||= dusty(mk(), { base: wheel && mat === 'rubber' ? 0.34 : base, offset: PIV[grp], dirt: this.dirt, key: mat === 'plastic' ? 'pl' : 'st' });
+        if (!g.userData.home) { g.userData.home = true; g.setAttribute('color', g.attributes.color || g.attributes.color_0); g.translate(-x, -y, -z); }
         const me = new THREE.Mesh(g, m); me.castShadow = me.receiveShadow = true; this.g[grp].add(me);
       }
     }
@@ -70,11 +71,11 @@ export class BikeModel {
     this.grip = { L: new THREE.Vector3(0.292, 1.147, 0.252).sub(new THREE.Vector3(...PIV.steer)), R: new THREE.Vector3(-0.292, 1.147, 0.252).sub(new THREE.Vector3(...PIV.steer)) };
     this.buildFork(); this.buildShock(); this.buildChain(); this.buildSmall();
   }
-  m(o, base = 0, key = 'x') { return dusty(new THREE.MeshStandardMaterial(o), { base, key: 'n' + key, ao: false }); }
+  m(o, base = 0, key = 'x') { return dusty(new THREE.MeshStandardMaterial(o), { base, key: 'n' + key, ao: false, dirt: this.dirt }); }
   /** Upside-down fork: anodised outer tubes in the clamps, hard-chromed inner legs that travel with the wheel. */
   buildFork() {
     const ax = this.axis, fw = new THREE.Vector3(0, 0.509, 0.861), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax), OFF = -0.014, X = 0.0925;
-    const dlc = this.m({ color: 0x8d939b, metalness: 1, roughness: 0.07 }), outer = this.m({ color: 0x0c2fb4, metalness: 0.92, roughness: 0.30 }), black = this.m({ color: 0x16181c, metalness: 0.5, roughness: 0.45 }), alu = this.m({ color: 0x9da2a8, metalness: 1, roughness: 0.38 }), gold = this.m({ color: 0xd9a33c, metalness: 1, roughness: 0.25 }), gum = this.m({ color: 0x0d0d0f, roughness: 0.8 });
+    const dlc = this.m({ color: 0x8d939b, metalness: 1, roughness: 0.07 }), outer = this.m({ color: this.team ? this.team.paint : 0x0c2fb4, metalness: 0.92, roughness: 0.30 }), black = this.m({ color: 0x16181c, metalness: 0.5, roughness: 0.45 }), alu = this.m({ color: 0x9da2a8, metalness: 1, roughness: 0.38 }), gold = this.m({ color: 0xd9a33c, metalness: 1, roughness: 0.25 }), gum = this.m({ color: 0x0d0d0f, roughness: 0.8 });
     const part = (g, m, p, s, x, off = OFF, base = null) => { const o = new THREE.Mesh(g, m); o.quaternion.copy(q); o.position.copy(ax).multiplyScalar(s).addScaledVector(fw, off); o.position.x = x; if (base) o.position.sub(base); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
     const C = (r0, r1, h, n = 36) => new THREE.CylinderGeometry(r0, r1, h, n), S0 = this.fork0.clone().negate();
     for (const s of [-1, 1]) {
@@ -89,7 +90,7 @@ export class BikeModel {
     const P = (h, x, off) => ax.clone().multiplyScalar(h).addScaledVector(fw, off).setX(x).sub(S0), hose = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([P(1.02, -0.20, 0.02), P(1.03, -0.08, 0.085), P(0.90, 0.02, 0.075), P(0.72, 0.075, 0.050), P(0.55, 0.128, 0.022), P(0.44, 0.130, 0.012)]), 60, 0.0036, 8); const hm = new THREE.Mesh(hose, gum); hm.castShadow = true; this.g.steer.add(hm);
   }
   buildShock() {
-    const steel = this.m({ color: 0xd7dade, metalness: 1, roughness: 0.12 }), body = this.m({ color: 0x2a2d33, metalness: 0.9, roughness: 0.3 }), gold = this.m({ color: 0xd9a33c, metalness: 1, roughness: 0.25 }), spring = this.m({ color: 0xd4ff12, metalness: 0.1, roughness: 0.32 });
+    const steel = this.m({ color: 0xd7dade, metalness: 1, roughness: 0.12 }), body = this.m({ color: 0x2a2d33, metalness: 0.9, roughness: 0.3 }), gold = this.m({ color: 0xd9a33c, metalness: 1, roughness: 0.25 }), spring = this.m({ color: this.team ? this.team.accent : 0xd4ff12, metalness: 0.1, roughness: 0.32 });
     const cyl = (r0, r1, h, y, m, p) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 28), m); o.position.y = y; o.castShadow = o.receiveShadow = true; p.add(o); return o; };
     const s = this.shock = new THREE.Group(); s.position.copy(SHOCK.top); this.g.body.add(s);
     // damper body hangs from the top mount (local -Y points at the lower mount)
@@ -119,7 +120,7 @@ export class BikeModel {
   }
   buildSmall() {
     // working levers in front of the grips
-    const m = this.m({ color: 0xc7cace, metalness: 1, roughness: 0.25 }), red = this.m({ color: 0x0a36cf, metalness: 0.6, roughness: 0.3 }); this.lever = {};
+    const m = this.m({ color: 0xc7cace, metalness: 1, roughness: 0.25 }), red = this.m({ color: this.team ? this.team.paint : 0x0a36cf, metalness: 0.6, roughness: 0.3 }); this.lever = {};
     for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1, g = new THREE.Group(); g.position.copy(this.grip[s]).add(new THREE.Vector3(-k * 0.085, -0.004, 0.035)); const c = new THREE.CatmullRomCurve3([[0, 0, 0], [0.03, 0, 0.022], [0.08, -0.002, 0.024], [0.14, -0.002, 0.012], [0.155, 0, 0.014]].map(([x, y, z]) => new THREE.Vector3(x * k, y, z))); g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 20, 0.0052, 8), m)); const b = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 8), m); b.position.set(0.156 * k, 0, 0.014); g.add(b); const pv = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.02, 12), red); g.add(pv); g.traverse((o) => { o.castShadow = true; }); this.g.steer.add(g); this.lever[s] = g; }
     // heat haze source / exhaust tip, used by the particle system
     this.exhaust = new THREE.Vector3(-0.057, 0.80, -0.72);
@@ -155,6 +156,6 @@ export class BikeModel {
     }
     this.links.forEach((l, i) => { l.count = n[i]; l.instanceMatrix.needsUpdate = true; }); this.fs.rotation.x = st.spinR * CH.rr / CH.rf;
     this.lever.R.rotation.y = damp(this.lever.R.rotation.y, -st.brake * 0.24, 18, dt); this.lever.L.rotation.y = damp(this.lever.L.rotation.y, st.clutch * 0.24, 18, dt);
-    dirtU.uDust.value = st.dust; this.root.updateMatrixWorld(true);
+    this.dirt.uDust.value = st.dust; this.root.updateMatrixWorld(true);
   }
 }

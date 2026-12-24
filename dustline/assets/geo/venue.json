@@ -1,0 +1,47 @@
+{
+ "pickup": {
+  "atlas": "vehicles",
+  "doubleSided": false,
+  "tris": [
+   19617,
+   4307,
+   2950
+  ],
+  "size": [
+   2.044,
+   1.682,
+   5.209
+  ],
+  "lods": 3
+ },
+ "truck": {
+  "atlas": "truck",
+  "doubleSided": false,
+  "tris": [
+   26571,
+   4423,
+   1900
+  ],
+  "size": [
+   3.006,
+   4.038,
+   17.82
+  ],
+  "lods": 3
+ },
+ "van": {
+  "atlas": "vehicles",
+  "doubleSided": false,
+  "tris": [
+   15728,
+   3999,
+   2375
+  ],
+  "size": [
+   2.537,
+   2.22,
+   5.293
+  ],
+  "lods": 3
+ }
+}

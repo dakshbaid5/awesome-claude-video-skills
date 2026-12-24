@@ -406,7 +406,7 @@ export class World {
   /** Everything around the riding area: grandstands and crowd, barriers, paddock, light towers. */
   async buildVenue() {
     let info; try { const r = await fetch(A + 'geo/venue.json'); if (!r.ok) return; info = await r.json(); } catch { return; }
-    const [v, p] = await Promise.all([geometries('venue.glb'), geometries('people.glb')]); Object.assign(v, p); const f = this.field, R = rng(2027), sets = {}; const tex = {};
+    const [v, p] = await Promise.all([geometries('venue.glb'), Object.keys(info).some((n) => /^person/.test(n)) ? geometries('people.glb') : {}]); Object.assign(v, p); const f = this.field, R = rng(2027), sets = {}; const tex = {};
     const names = Object.keys(info).filter((n) => v[`${n}_0`]); const has = (re) => names.filter((n) => re.test(n));
     const gy = (x, z) => f.terrain(x, z), put = (n, x, z, yaw, o = {}) => { if (!n || !info[n]) return; (sets[n] ||= []).push({ x, z, y: (o.y ?? gy(x, z)) + (o.dy || 0), yaw, s: o.s || 1, c: o.c }); if (o.solid) for (const [dx, dz, r] of o.solid) { const c = Math.cos(yaw), s = Math.sin(yaw); f.addSolid(x + dx * c + dz * s, z - dx * s + dz * c, r, gy(x, z) + (o.top || 3)); } };
     const pick = (l) => l[Math.floor(R() * l.length)], P = (re) => has(re)[0];

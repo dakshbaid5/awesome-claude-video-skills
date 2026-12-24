@@ -48,7 +48,7 @@ export const U = {
   uFarMaps: { value: null },    // far: r ao, g golden, b noon
   uTOD: { value: new THREE.Vector2(1, 0) }, // selects golden / noon channel
   uFocus: { value: new THREE.Vector3() },   // centre of the dynamic shadow map
-  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uCheer: { value: 0 },
+  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uFP: { value: new THREE.Vector4(0, 0, 0, 0) }, uCheer: { value: 0 },
   uWind: { value: new THREE.Vector2(0.8, 0.35) },
 };
 

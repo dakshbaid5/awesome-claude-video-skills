@@ -20,6 +20,11 @@ export class Audio {
   mkLoop(n, out) { const e = this.man[n], s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf[n]; s.loop = true; if (e.loopEnd) { s.loopStart = e.loopStart; s.loopEnd = e.loopEnd; } g.gain.value = 0; s.connect(g).connect(out); s.start(0, e.loopStart || 0); return { s, g, e }; }
   set(n, v, rate) { const l = this.loops && this.loops[n]; if (!l) return; const t = this.ctx.currentTime; l.g.gain.setTargetAtTime(v * (l.e.gain ?? 1), t, 0.035); if (rate) l.s.playbackRate.setTargetAtTime(clamp(rate, 0.3, 3), t, 0.03); }
   play(n, v = 1, rate = 1, gap = 0.08) { if (!this.ready || !this.buf[n]) return; const t = this.ctx.currentTime; if (t - (this.last[n] || -9) < gap) return; this.last[n] = t; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf[n]; s.playbackRate.value = rate; g.gain.value = v * (this.man[n].gain ?? 1); s.connect(g).connect(this.world); s.start(); }
+  /** A rival's engine, heard from the camera: i = which bike, g = loudness, rpm, pan -1..1. */
+  rival(i, g, rpm, pan = 0) {
+    if (!this.ready || !this.buf.engine_mid) return; const R = this.riv ||= []; if (!R[i]) { if (g < 0.01) return; const p = this.ctx.createStereoPanner(); p.connect(this.world); R[i] = { p, l: this.mkLoop('engine_mid', p) }; }
+    const t = this.ctx.currentTime, { p, l } = R[i]; p.pan.setTargetAtTime(clamp(pan, -0.85, 0.85), t, 0.06); l.g.gain.setTargetAtTime(g * (l.e.gain ?? 1), t, 0.06); l.s.playbackRate.setTargetAtTime(clamp(rpm / l.e.rpm, 0.4, 2.4), t, 0.05);
+  }
   volume(v) { this.vol = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   /** s: {rpm, thr, limiter, speed, slip, ground, surf, air, crowd, slow, dist, alive} */
   update(s) {

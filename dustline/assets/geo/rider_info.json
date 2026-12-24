@@ -557,7 +557,7 @@
    ]
   }
  },
- "fist_note": "rotate fingers.X ~70deg, fingers2.X ~95deg, thumb.X ~35deg about grip axis (see curl_axis)",
+ "fist_note": "fist_local_quat_xyzw = absolute local rotations (bone.quaternion) for a closed fist around the grip",
  "curl_axis_world_bind": {
   "L": [
    0.46373,
@@ -568,6 +568,44 @@
    0.46373,
    0.54578,
    0.69791
+  ]
+ },
+ "fist_local_quat_xyzw": {
+  "fingers.L": [
+   -0.52505,
+   0.07862,
+   -0.4474,
+   0.7197
+  ],
+  "fingers2.L": [
+   -0.46327,
+   0.12836,
+   -0.62412,
+   0.61594
+  ],
+  "thumb.L": [
+   -0.4016,
+   0.36678,
+   -0.21707,
+   0.8106
+  ],
+  "fingers.R": [
+   -0.52505,
+   -0.07862,
+   0.4474,
+   0.7197
+  ],
+  "fingers2.R": [
+   -0.46327,
+   -0.12836,
+   0.62412,
+   0.61594
+  ],
+  "thumb.R": [
+   -0.4016,
+   -0.36678,
+   0.21707,
+   0.8106
   ]
  }
 }

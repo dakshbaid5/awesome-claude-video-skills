@@ -1,6 +1,7 @@
 // The rider: a skinned mesh posed every frame by analytic two-bone IK against the live grips and pegs.
 import * as THREE from 'three';
-import { glb, json, damp, clamp, lerp } from './shared.js';
+import { glb, json, texture, damp, clamp, lerp } from './shared.js';
+import { clone as cloneSkinned } from '../vendor/addons/utils/SkeletonUtils.js';
 import { dusty } from './bike.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -32,9 +33,13 @@ const basisQ = (dir, pole) => { // Y along dir, Z towards pole
 };
 
 export class Rider {
-  constructor(scene, tier) { this.scene = scene; this.tier = tier; this.ok = false; this.trick = null; this.trickAmt = 0; this.cur = JSON.parse(JSON.stringify(POSE.idle)); this.cur.w = { hL: 0, hR: 0, fL: 0, fR: 0 }; this.phase = 0; this.lag = V(); }
+  constructor(scene, tier, team = null, dirt = undefined) { this.team = team; this.dirt = dirt; this.scene = scene; this.tier = tier; this.ok = false; this.trick = null; this.trickAmt = 0; this.cur = JSON.parse(JSON.stringify(POSE.idle)); this.cur.w = { hL: 0, hR: 0, fL: 0, fR: 0 }; this.phase = 0; this.lag = V(); }
   async load() {
-    const [g, info] = await Promise.all([glb('rider.glb'), json('geo/rider_info.json')]); this.info = info; this.root = g.scene; this.scene.add(this.root);
+    const [g, info] = await (Rider.src ||= Promise.all([glb('rider.glb'), json('geo/rider_info.json')])); this.info = info;
+    // every rider is a skeleton clone of the untouched source; rivals get their own materials and colour maps
+    const lod = this.team ? await (Rider.lod ||= glb('rider_lod.glb')) : null, full = {}; if (lod) g.scene.traverse((o) => { if (o.isMesh) full[o.material.name] = o.material; });
+    this.root = cloneSkinned((lod || g).scene); { const mm = new Map(), team = this.team, maps = {}; if (team) for (const k of ['kit', 'helmet', 'boots']) maps[k] = await texture(`${k}_${team.id}_color.webp`, { srgb: true, aniso: 8, silent: true }).catch(() => null);
+      this.root.traverse((o) => { if (!o.isMesh) return; let c = mm.get(o.material); if (!c) { c = (full[o.material.name] || o.material).clone(); mm.set(o.material, c); for (const k in maps) if (maps[k] && new RegExp(k, 'i').test(c.name)) c.map = maps[k]; } o.material = c; }); } this.scene.add(this.root);
     const B = this.B = {}; this.root.updateMatrixWorld(true);
     this.root.traverse((o) => { if (o.isBone) B[o.name.replace(/[._]/g, '')] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; (this.meshes ||= []).push(o); } });
     for (const m of this.meshes) for (const mt of [].concat(m.material)) if (!mt.userData.done) { mt.userData.done = 1; this.setup(mt, m); }
@@ -60,7 +65,7 @@ export class Rider {
     else if (/helmet/i.test(n)) set({ roughness: 0.22, metalness: 0 });
     else set({ metalness: 0, roughness: /boot/i.test(n) ? 0.48 : 0.82 });
     if (m.roughnessMap) m.roughness = 1; for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 12;
-    dusty(m, { base: /boot/i.test(n) ? 0.12 : 0.0, key: 'rider' + n + col, ao: col }); m.needsUpdate = true;
+    dusty(m, { base: /boot/i.test(n) ? 0.12 : 0.0, key: 'rider' + (this.team ? 'T' : '') + n + col, ao: col, dirt: this.dirt, head: 'uniform vec4 uFP;', color: this.team ? '' : 'if (uFP.w > 0.0 && distance(vWP, uFP.xyz) < uFP.w) discard;' }); m.needsUpdate = true;
   }
   /** Helmet camera: the head stops drawing but keeps casting its shadow. */
   firstPerson(on) {
