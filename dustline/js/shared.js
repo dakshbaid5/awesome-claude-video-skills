@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
+// Thin metal (spokes, cables) can catch a one-pixel sun glint hundreds of times brighter than anything around it;
+// cap it, keeping the hue, so bloom does not turn it into a lamp.
+THREE.ShaderChunk.opaque_fragment += '\n{ float pk = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); gl_FragColor.rgb *= min(1.0, 7.0 / max(pk, 1e-4)); }\n';
+
 export const A = 'assets/';
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
