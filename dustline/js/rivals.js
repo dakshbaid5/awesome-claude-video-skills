@@ -5,7 +5,7 @@ import { Bike, SPEC, wrap } from './physics.js';
 import { BikeModel } from './bike.js';
 import { Rider } from './rider.js';
 import { Ragdoll } from './ragdoll.js';
-import { Driver, speedPlan } from './ai.js';
+import { Driver, speedPlan, reversePlan, reverseTrack } from './ai.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), H = 1 / 240;
 export const TEAMS = [
@@ -20,7 +20,7 @@ export class Rivals {
   constructor(scene, field, tier, visAt) { this.scene = scene; this.field = field; this.tier = tier; this.visAt = visAt; this.list = []; this.on = false; this.acc = 0; }
   load() {
     return this.ready ||= (async () => {
-      const T = this.field.info.track, p = await json('world/plan.json'); this.plan = { ...speedPlan(T), v: p.v };
+      const T = this.forward ||= this.field.info.track, p = await json('world/plan.json'); this.plans = [{ ...speedPlan(T), v: p.v }, reversePlan(reverseTrack(T))]; this.plan = this.plans[this.rev ? 1 : 0];
       for (const [i, team] of TEAMS.entries()) {
         const g = new THREE.Group(); g.visible = false; this.scene.add(g); const model = new BikeModel(g, this.tier, team), rider = new Rider(g, this.tier, team, model.dirt); await model.load(); await rider.load();
         this.list.push({ team, g, model, rider, bike: new Bike(this.field), drv: new Driver(this.plan, { skill: team.skill, lane: team.lane, seed: i * 3 + 1 }), rag: new Ragdoll(this.field), crashT: 0, dust: 0.2, gload: 1 });
@@ -52,6 +52,8 @@ export class Rivals {
     for (const r of this.list) if (r.crashT) { r.crashT += dt; if (r.rag.p) { r.rag.step(dt); r.rag.hits.length = 0; } if (r.crashT > 2.6) this.recover(r); }
     void N;
   }
+  /** Which way round everyone races. */
+  layout(rev) { this.rev = rev; if (!this.plans) return; this.plan = this.plans[rev ? 1 : 0]; for (const r of this.list) r.drv.P = this.plan; }
   recover(r) { const { T, dir, N } = this.plan, k = (r.drv.i + 4) % N; if (r.drv.i + 4 >= N) r.drv.lap++; r.bike.crashed = false; r.bike.reset(T[k][0], T[k][1], dir[k], 7); r.drv.place(k); r.crashT = 0; r.rag.p = null; r.cur = r.prev = snapOf(r.bike); }
   /** Bikes shoulder each other aside instead of passing through. */
   bump(player) {

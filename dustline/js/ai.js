@@ -12,6 +12,10 @@ export function speedPlan(T, jumps = [], grip = 8.2, top = 23) {
   return { T, N, dir, step, v };
 }
 
+/** The same circuit ridden the other way, starting behind the same gate. */
+export const reverseTrack = (T) => T.map((_, i) => T[(12 - i + T.length) % T.length]);
+export function reversePlan(R) { const p = speedPlan(R, [[480, 0, 12], [510, 0, 14], [518, 0, 12], [526, 0, 12], [536, 0, 14]], 8.2, 19); return { ...p, gap: null }; }
+
 export class Driver {
   constructor(plan, { skill = 1, lane = 0, seed = 1 } = {}) { this.P = plan; this.skill = skill; this.lane = lane; this.i = 0; this.lap = 0; this.t = 0; this.seed = seed; this.inp = { throttle: 0, brake: 0, rear: 0, steer: 0, lean: 0, spin: 0, preload: false }; this.whip = 0; this.off = lane; this.stuck = 0; }
   place(i) { this.i = i; this.off = this.lane; this.stuck = 0; }
@@ -21,7 +25,7 @@ export class Driver {
     const { T, N, dir, v } = this.P, I = this.inp; this.t += dt;
     let bd = 1e9, bi = this.i; for (let j = -2; j < 12; j++) { const k = (this.i + j + N) % N, d = (T[k][0] - b.pos[0]) ** 2 + (T[k][1] - b.pos[2]) ** 2; if (d < bd) { bd = d; bi = this.i + j; } }
     if (bi >= N) this.lap++; else if (bi < 0) this.lap--; this.i = (bi + N) % N; this.dev = Math.sqrt(bd);
-    const gap = this.i > 70 && this.i < 96, vt = v[this.i] * (gap ? Math.max(this.skill * boost, 0.93) : this.skill * boost); // the gap at 180 m has to be cleared, whatever the rider's pace
+    const G = this.P.gap === undefined ? [70, 96] : this.P.gap, gap = G && this.i > G[0] && this.i < G[1], vt = v[this.i] * (gap ? Math.max(this.skill * boost, 0.93) : this.skill * boost); // the gap at 180 m has to be cleared, whatever the rider's pace
     this.off += (this.lane + Math.sin(this.t * 0.31 + this.seed * 2.1) * 0.5 - this.off) * Math.min(1, dt * 0.8);
     const k = (this.i + 3 + Math.round(b.speed * 0.24)) % N, h = dir[k], ax = T[k][0] + Math.cos(h) * this.off, az = T[k][1] - Math.sin(h) * this.off;
     const e = wrap(Math.atan2(ax - b.pos[0], az - b.pos[2]) - b.h);
