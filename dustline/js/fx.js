@@ -62,7 +62,11 @@ export class FX {
     this.clods.count = n; this.clods.instanceMatrix.needsUpdate = true;
   }
   /** Low dust drifting over the pad on the wind. */
-  ambient(p, dt) { this.am = (this.am || 0) + dt * 5; const R = Math.random; while (this.am > 1) { this.am--; const a = R() * 6.283, d = 9 + R() * 42, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = this.f.height(x, z); this.puff(x, y + 0.3, z, 0, 0.05, 0, 5 + R() * 6, 1, 3 + R() * 5, 0.04, [0.66, 0.48, 0.36], y - 0.4, 0.035 + R() * 0.05); } }
+  ambient(p, dt) {
+    { // every so often the wind picks up and a wall of dust rolls through
+      const R = Math.random, w = this.u.uWind.value, wl = Math.hypot(w.x, w.y) || 1, wx = w.x / wl, wz = w.y / wl; this.gt = (this.gt ?? 8) - dt; if (this.gt < 0) { this.gt = 16 + R() * 18; this.gust = 3.2; this.gp = [p.x + (R() - 0.5) * 30, p.z + (R() - 0.5) * 30]; }
+      if (this.gust > 0) { this.gust -= dt; this.ga = (this.ga || 0) + dt * 70; while (this.ga > 1) { this.ga--; const s = (R() - 0.5) * 70, b = 30 + R() * 14, x = this.gp[0] - wx * b - wz * s, z = this.gp[1] - wz * b + wx * s, y = this.f.height(x, z), v = 6 + R() * 5; this.puff(x, y + 0.4, z, wx * v * 1.6, 0.25, wz * v * 1.6, 4 + R() * 3.5, 0.28, 2.4 + R() * 4.2, 0.20, [0.68, 0.49, 0.36], y - 0.5, 0.20 + R() * 0.20); } } }
+ this.am = (this.am || 0) + dt * 5; const R = Math.random; while (this.am > 1) { this.am--; const a = R() * 6.283, d = 9 + R() * 42, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = this.f.height(x, z); this.puff(x, y + 0.3, z, 0, 0.05, 0, 5 + R() * 6, 1, 3 + R() * 5, 0.04, [0.66, 0.48, 0.36], y - 0.4, 0.035 + R() * 0.05); } }
   light(T, env) { this.u.uSunC.value.setRGB(...T.sun).multiplyScalar(T.sunI * 0.36); this.u.uAmb.value.setRGB(...env); }
   clear() { this.a.p.fill(-100); this.at.p.needsUpdate = true; for (const c of this.cl) c.t = 0; }
 }

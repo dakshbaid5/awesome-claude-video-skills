@@ -340,11 +340,11 @@ export class World {
     return { meshes, items, steps };
   }
   updateLods(cam) {
-    const q = this.tier.lod, c = cam.position;
+    const q = this.tier.lod, c = cam.position, fw = this.lf || cam.getWorldDirection(new THREE.Vector3()), ty = Math.tan((cam.fov + 8) * Math.PI / 360), cc = Math.cos(Math.min(Math.atan(Math.hypot(ty, ty * cam.aspect)) + 0.20, 3)); // what lies well outside the view is not drawn at all
     for (const L of this.lods) {
       const n = L.meshes.map(() => 0);
       for (const it of L.items) {
-        const d = Math.hypot(it.x - c.x, it.y - c.y, it.z - c.z) - 0.0; let l = 0;
+        const d = Math.hypot(it.x - c.x, it.y - c.y, it.z - c.z); let l = 0; if (d > 42 && ((it.x - c.x) * fw.x + (it.y - c.y) * fw.y + (it.z - c.z) * fw.z) / d < cc - 12 / d * 0.5) continue;
         while (l < L.steps.length && d > L.steps[l] * it.s * q && !(l === L.steps.length - 1 && d < L.steps[l] * q)) l++;
         if (l >= L.steps.length) continue; L.meshes[l].setMatrixAt(n[l]++, it.m);
       }
@@ -473,9 +473,9 @@ export class World {
     for (let i = 0; i < 12; i++) put(hyd, 77.5, -8 + i * 1.9, Math.PI / 2 + (R() - 0.5) * 0.06, { solid: [[-0.5, 0, 0.5], [0.5, 0, 0.5]], top: 1 });
     // materials per atlas; the crowd hops and sways in the vertex shader
     const load = (a) => (tex[a] ||= Promise.all([texture(`${a}_d.webp`, { dir: 'venue/', srgb: true, repeat: true, aniso: 8 }), texture(`${a}_n.webp`, { dir: 'venue/', repeat: true, aniso: 8 }), a === 'people' ? null : texture(`${a}_m.webp`, { dir: 'venue/', repeat: true, aniso: 4 }).catch(() => null)])), mats = {};
-    const matOf = async (n) => { const i = info[n], per = /^person/.test(n), k = i.atlas + (per ? 'c' + (cheer.includes(n) ? 1 : 0) : '') + (i.doubleSided ? 'd' : ''); if (mats[k]) return mats[k]; const [d, nm, mm] = await load(i.atlas);
+    const matOf = async (n) => { const i = info[n], per = /^person/.test(n), k = i.atlas + (per ? 'c' + (/clap/.test(n) ? 2 : cheer.includes(n) ? 1 : 0) : '') + (i.doubleSided ? 'd' : ''); if (mats[k]) return mats[k]; const [d, nm, mm] = await load(i.atlas);
       const m = new THREE.MeshStandardMaterial({ map: d, roughness: 1, metalness: mm ? 1 : 0, side: i.doubleSided ? THREE.DoubleSide : THREE.FrontSide });
-      return (mats[k] = patch(m, { baked: 'object', bakedOffset: 0.9, key: 'venue' + (per ? (cheer.includes(n) ? 2 : 1) : 0) + (mm ? 'm' : ''), uniforms: { tNR: { value: nm }, tMM: { value: mm }, uCheer: U.uCheer }, vHead: 'uniform float uCheer;' + (per ? ' varying vec2 vWho;' : ''),
+      return (mats[k] = patch(m, { baked: 'object', bakedOffset: 0.9, key: 'venue' + (per ? (/clap/.test(n) ? 3 : cheer.includes(n) ? 2 : 1) : 0) + (mm ? 'm' : ''), uniforms: { tNR: { value: nm }, tMM: { value: mm }, uCheer: U.uCheer }, vHead: 'uniform float uCheer;' + (per ? ' varying vec2 vWho;' : ''),
         // the same ten people wear different clothes: everything that is not skin or hair is shifted in hue and brightness
         fMap: per ? `#include <map_fragment>
           { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / (mx + 1e-4), hu = c.r >= mx ? (c.g - c.b) / (mx - mn + 1e-4) : 3.0;
@@ -483,7 +483,8 @@ export class World {
             float a = (vWho.x - 0.5) * 5.6; vec3 k = vec3(0.57735); vec3 rot = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a)); rot = mix(vec3(dot(rot, vec3(0.3, 0.6, 0.1))), rot, 0.45 + 0.5 * vWho.y);
             float plain = (1.0 - smoothstep(0.10, 0.22, sat)) * smoothstep(0.10, 0.35, mx); vec3 tint = mix(vec3(1.0), 0.35 + 0.65 * vec3(vWho.y, fract(vWho.x * 7.3), fract(vWho.y * 5.1)), 0.75);
             diffuseColor.rgb = mix(c * mix(vec3(1.0), tint, plain), max(rot, vec3(0.01)) * (0.65 + 0.6 * vWho.y), cloth); }` : undefined,
-        vMain: per ? `{ vec3 o = vec3(instanceMatrix[3]); vWho = fract(sin(vec2(dot(o.xz, vec2(41.3, 17.9)), dot(o.xz, vec2(23.7, 61.1)))) * 917.3); float ph = fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 437.5); float t = uTime * (1.1 + ph * 0.8) + ph * 40.0; float h = clamp(position.y - 0.4, 0.0, 1.4); transformed.x += sin(t) * 0.014 * h; transformed.z += sin(t * 0.7 + 2.0) * 0.012 * h; float j = max(0.0, uCheer * 1.5 - ph * 0.6); transformed.y += abs(sin(uTime * (6.0 + ph * 3.0) + ph * 20.0)) * 0.13 * min(j, 1.0) * ${cheer.includes(n) ? '1.0' : '0.35'}; }` : '',
+        vMain: per ? `{ vec3 o = vec3(instanceMatrix[3]); vWho = fract(sin(vec2(dot(o.xz, vec2(41.3, 17.9)), dot(o.xz, vec2(23.7, 61.1)))) * 917.3); float ph = fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 437.5); float t = uTime * (1.1 + ph * 0.8) + ph * 40.0; float h = clamp(position.y - 0.4, 0.0, 1.4); transformed.x += sin(t) * 0.014 * h; transformed.z += sin(t * 0.7 + 2.0) * 0.012 * h; float j = max(0.0, uCheer * 1.5 - ph * 0.6); transformed.y += abs(sin(uTime * (6.0 + ph * 3.0) + ph * 20.0)) * 0.13 * min(j, 1.0) * ${cheer.includes(n) ? '1.0' : '0.35'};
+          float ex = 0.35 + 0.65 * min(j, 1.0); ${/clap/.test(n) ? 'float w = smoothstep(0.20, 0.38, position.z) * smoothstep(0.85, 1.05, position.y); transformed.x += sign(position.x + 1e-4) * w * 0.085 * (0.5 + 0.5 * sin(uTime * (9.0 + ph * 4.0) + ph * 50.0)) * ex;' : /cheer/.test(n) ? 'float w = smoothstep(1.42, 1.95, position.y) * smoothstep(0.10, 0.24, abs(position.x)); float sw = uTime * (4.5 + ph * 3.0) + ph * 50.0; transformed.x += w * 0.16 * sin(sw) * ex; transformed.z += w * 0.12 * cos(sw * 1.3) * ex; transformed.y -= w * 0.05 * abs(sin(sw)) * ex;' : 'transformed.x += sin(t * 0.31) * 0.03 * h * h;'} }` : '',
         fHead: `${per ? 'varying vec2 vWho;' : ''} uniform sampler2D tNR, tMM; vec3 pbrT(){ return texture2D(tNR, vMapUv).rgb; } mat3 cotan(vec3 N, vec3 p, vec2 uv){ vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, N), f = cross(N, a); vec3 T = e * c.x + f * d.x, B = e * c.y + f * d.y; float i = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-12)); return mat3(T * i, B * i, N); }`,
         fRough: 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
         fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
@@ -519,7 +520,7 @@ export class World {
     U.uTime.value = time; U.uFocus.value.copy(focus);
     for (const r of this.rings) { const c = r.cell, s = c * 2; r.own.uOrigin.value.set(Math.round(cam.position.x / s) * s + 0.25, Math.round(cam.position.z / s) * s + 0.25); }
     this.sky.position.copy(cam.position);
-    if (cam.position.distanceTo(this.last) > 7) { this.last.copy(cam.position); this.updateLods(cam); }
+    const fw = cam.getWorldDirection(this.fw ||= new THREE.Vector3()); if (cam.position.distanceTo(this.last) > 5 || !this.lf || fw.dot(this.lf) < 0.990 || this.lfov !== Math.round(cam.fov / 8) || this.lasp !== cam.aspect) { this.last.copy(cam.position); (this.lf ||= new THREE.Vector3()).copy(fw); this.lfov = Math.round(cam.fov / 8); this.lasp = cam.aspect; this.updateLods(cam); }
     this.updateScatter(focus);
     if (this.timeName === 'night') { const F = this.floodAt(focus.x, focus.z), v = new THREE.Vector3(F[0], Math.max(F[1], 0.42 * Math.hypot(F[0], F[2])), F[2]); if (v.lengthSq() > 1e-4) U.uSunDir.value.lerp(v.normalize(), 0.12).normalize(); this.floodHere = F[3]; }
     // Shadow frustum follows the bike, snapped to texels so edges do not crawl.

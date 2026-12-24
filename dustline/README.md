@@ -25,6 +25,7 @@ Open http://localhost:8000 in a desktop browser with a real graphics card. Chrom
 | V | First person or third person (FPP / TPP) |
 | C / N | Next camera in that view / golden hour, midday or floodlit night |
 | T / F | Replay / photo mode |
+| G | Tear off a muddy goggle lens (first person) |
 | R / H | Reset / hide the display |
 
 Gamepads and touch screens are supported.
