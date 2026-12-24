@@ -65,7 +65,7 @@ export class Rider {
   /** Helmet camera: the head stops drawing but keeps casting its shadow. */
   firstPerson(on) {
     if (this.fp === on) return; this.fp = on;
-    this.root.traverse((o) => { if (o.isMesh && /helmet|lens|skin/i.test(o.material.name)) { o.material.colorWrite = o.material.depthWrite = !on; } });
+    this.root.traverse((o) => { if (o.isMesh && /helmet|lens|skin|trim/i.test(o.material.name)) { o.material.colorWrite = o.material.depthWrite = !on; } });
   }
   setWorld(n, q) { const b = this.B[n]; if (!b) return; const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); b.quaternion.copy(pq.multiply(q)); b.updateMatrixWorld(true); }
   aim(n, dir, pole) { this.setWorld(n, basisQ(dir, pole).multiply(this.rest[n].off)); }
