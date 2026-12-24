@@ -28,7 +28,22 @@ Open http://localhost:8000 in a desktop browser with a real graphics card. Chrom
 | G | Tear off a muddy goggle lens (first person) |
 | R / H | Reset / hide the display |
 
-Gamepads and touch screens are supported.
+**Xbox controller** (others with the same layout work too): right and left triggers for gas and brakes, left stick to steer and lean, right stick to spin, A to pop. In the air, A, B, X and Y do tricks, and holding a bumper gives four more. Menus work with the stick or d-pad: A chooses, B goes back, left and right change a setting. It vibrates on landings, crashes and contact, which you can turn off in Settings.
+
+**Touch:** a stick on the left, with gas, brake, pop and trick buttons on the right. Tap the view name to switch between first and third person.
+
+## Modes
+
+| Mode | What it is |
+|---|---|
+| Free ride | No clock, any trick |
+| Race | Two laps against three rivals |
+| Championship | Three races: golden hour, midday on the reversed track, and night |
+| Big air | Three judged runs at the steel ramp, best one counts |
+| Score attack | Two minutes of tricks |
+| Track lap | One lap against your own ghost |
+
+"Track: Forward / Reverse" on the menu turns the track around for races and laps. The Garage has eight paint schemes for the bike and the rider's kit.
 
 ## How it works
 

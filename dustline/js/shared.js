@@ -53,7 +53,7 @@ export const U = {
   uNight: { value: 0 }, uFlood: { value: null }, uFlC: { value: new THREE.Color(1, 1, 1) }, uMoon: { value: new THREE.Color(0.62, 0.82, 1.25) }, // night: rgb = summed direction, a = brightness
   uTOD: { value: new THREE.Vector2(1, 0) }, // selects golden / noon channel
   uFocus: { value: new THREE.Vector3() },   // centre of the dynamic shadow map
-  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uFP: { value: new THREE.Vector4(0, 0, 0, 0) }, uCheer: { value: 0 },
+  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uFP: { value: new THREE.Vector4(0, 0, 0, 0) }, uFC: { value: new THREE.Vector4(0, 0, 0, 0) }, uCheer: { value: 0 },
   uWind: { value: new THREE.Vector2(0.8, 0.35) },
 };
 
