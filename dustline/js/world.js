@@ -99,7 +99,9 @@ void ground(out vec3 alb){
   // height blend
   vec4 w = vec4(wSa * (1.0 - wCl), wSt * (1.0 - wCl), wDt, wCl);
   vec4 cx = vec4(0.0), cz = vec4(0.0); vec3 cn = vec3(0.0, 0.0, 1.0); vec4 cl = vec4(0.5); vec3 bw = pow(abs(N), vec3(4.0)); bw /= bw.x + bw.z + 1e-4;
-  if (wCl > 0.01) { cx = two(tCliffD, wp.zy / 7.0, far * 0.6); cz = two(tCliffD, wp.xy / 7.0, far * 0.6); cl = cx * bw.x + cz * bw.z; }
+  // rock beds of uneven thickness: the height is stretched and squeezed before the scan is laid on, so the layers never repeat evenly
+  float wy = wp.y + (vno(vec2(wp.y * 0.060, 7.0)) - 0.5) * 9.0 + (vno(vec2(wp.y * 0.021, 19.0)) - 0.5) * 16.0 + (n1 - 0.5) * 7.0;
+  if (wCl > 0.01) { cx = two(tCliffD, vec2(wp.z, wy) / 7.0, far * 0.6); cz = two(tCliffD, vec2(wp.x, wy) / 7.0, far * 0.6); cl = cx * bw.x + cz * bw.z; }
   vec4 hh = vec4(sd.a * 0.6, st.a, dt.a * 0.85, cl.a) * 0.55 + w * 1.0; float mx = max(max(hh.x, hh.y), max(hh.z, hh.w)) - 0.16;
   vec4 b = max(hh - mx, 0.0) * step(0.004, w); b /= dot(b, vec4(1.0)) + 1e-4;
   alb = sd.rgb * b.x + st.rgb * b.y + dt.rgb * b.z + cl.rgb * b.w;
@@ -107,7 +109,11 @@ void ground(out vec3 alb){
   vec3 red = vec3(1.10, 0.86, 0.72), pale = vec3(1.20, 1.10, 0.98);
   alb *= mix(red, pale, smoothstep(0.25, 0.8, big * 0.6 + n1 * 0.4)) * (0.82 + 0.36 * mix(n2, n3, 0.35));
   { float damp = smoothstep(0.40, 0.72, n1 * 0.55 + n2 * 0.30 + rutW * 0.30); alb *= mix(vec3(1.0), mix(vec3(0.98, 0.90, 0.84), vec3(0.74, 0.65, 0.60), damp), trk); alb *= 1.0 + clamp(rut, -1.0, 0.5) * vec3(0.40, 0.42, 0.44); gBakedSun *= micro; gBakedAO *= 1.0 + clamp(rut, -1.0, 0.0) * 0.35; }
-  if (wCl > 0.01) { float band = vno(vec2(wp.y * 0.55 + n1 * 3.0, 3.0)); alb *= mix(1.0, 0.72 + 0.55 * band, b.w); }
+  if (wCl > 0.01) { float band = vno(vec2(wy * 0.55, 3.0)), bed = vno(vec2(wy * 0.105, 41.0)), bed2 = vno(vec2(wy * 0.21, 67.0)); vec3 c = alb * (0.80 + 0.40 * band);
+    c = mix(c, vec3(dot(c, vec3(0.45, 0.42, 0.13))) * vec3(1.42, 1.12, 0.84), smoothstep(0.62, 0.74, bed) * 0.75); // pale sandstone beds
+    c *= mix(vec3(1.0), vec3(0.66, 0.50, 0.47), smoothstep(0.60, 0.70, bed2) * 0.7); // dark iron-rich beds
+    float along = dot(wp.xz, vec2(bw.z, bw.x)), st0 = vno(vec2(along * 0.42, wp.y * 0.035)), st1 = vno(vec2(along * 0.13 + 9.0, wp.y * 0.02)); c *= 1.0 - 0.42 * smoothstep(0.50, 0.82, st0 * 0.55 + st1 * 0.45); // desert varnish running down the face
+    alb = mix(alb, c, b.w); }
   // detail normals
   float dn = 1.0 - smoothstep(22.0, 130.0, dist);
   float fn = smoothstep(8.0, 40.0, dist) * 0.6; mat2 RN = mat2(0.788, 0.616, -0.616, 0.788); vec2 gr = RN * g;
@@ -116,7 +122,7 @@ void ground(out vec3 alb){
   vec3 Tn = normalize(vec3(1.0, sl.x, 0.0)), Bn = normalize(vec3(0.0, sl.y, 1.0));
   tNor = normalize(N * d.z + (Tn * d.x - Bn * d.y) * dn * 1.2 - rutN); gR -= trk * 0.10 * smoothstep(0.5, 0.75, n1 * 0.6 + n2 * 0.4);
   if (wCl > 0.01) {
-    vec3 px = texture2D(tCliffN, wp.zy / 7.0).rgb, pz = texture2D(tCliffN, wp.xy / 7.0).rgb; vec3 ex = unN(px), ez = unN(pz);
+    vec3 px = texture2D(tCliffN, vec2(wp.z, wy) / 7.0).rgb, pz = texture2D(tCliffN, vec2(wp.x, wy) / 7.0).rgb; vec3 ex = unN(px), ez = unN(pz);
     vec3 cN = normalize(N + (vec3(0.0, ex.y, ex.x) * bw.x + vec3(ez.x, ez.y, 0.0) * bw.z) * 1.1);
     tNor = normalize(mix(tNor, cN, b.w)); gR = mix(gR, px.b * bw.x + pz.b * bw.z, b.w);
   }
@@ -489,13 +495,14 @@ export class World {
         fMap: per ? `#include <map_fragment>
           { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / (mx + 1e-4), hu = c.r >= mx ? (c.g - c.b) / (mx - mn + 1e-4) : 3.0;
             float cloth = smoothstep(0.25, 0.5, sat) * (1.0 - smoothstep(0.02, 0.14, hu) * (1.0 - smoothstep(0.50, 0.62, hu)));
-            float a = (vWho.x - 0.5) * 5.6; vec3 k = vec3(0.57735); vec3 rot = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a)); rot = mix(vec3(dot(rot, vec3(0.3, 0.6, 0.1))), rot, 0.45 + 0.5 * vWho.y);
+            float a = (vWho.x - 0.5) * 5.6; vec3 k = vec3(0.57735); vec3 rot = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a)); rot = mix(vec3(dot(rot, vec3(0.3, 0.6, 0.1))), rot, 0.28 + 0.42 * vWho.y);
             float plain = (1.0 - smoothstep(0.10, 0.22, sat)) * smoothstep(0.10, 0.35, mx); vec3 tint = mix(vec3(1.0), 0.35 + 0.65 * vec3(vWho.y, fract(vWho.x * 7.3), fract(vWho.y * 5.1)), 0.75);
-            diffuseColor.rgb = mix(c * mix(vec3(1.0), tint, plain), max(rot, vec3(0.01)) * (0.65 + 0.6 * vWho.y), cloth); }` : undefined,
+            diffuseColor.rgb = mix(c * mix(vec3(1.0), tint, plain), max(rot, vec3(0.01)) * (0.55 + 0.5 * vWho.y), cloth);
+            float skin = (1.0 - cloth) * (1.0 - plain) * smoothstep(0.22, 0.42, mx); diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.96, 0.82, 0.71), vec3(0.56, 0.38, 0.28), pow(fract(vWho.x * 3.7), 1.3)), skin); }` : undefined,
         vMain: per ? `{ vec3 o = vec3(instanceMatrix[3]); vWho = fract(sin(vec2(dot(o.xz, vec2(41.3, 17.9)), dot(o.xz, vec2(23.7, 61.1)))) * 917.3); float ph = fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 437.5); float t = uTime * (1.1 + ph * 0.8) + ph * 40.0; float h = clamp(position.y - 0.4, 0.0, 1.4); transformed.x += sin(t) * 0.014 * h; transformed.z += sin(t * 0.7 + 2.0) * 0.012 * h; float j = max(0.0, uCheer * 1.5 - ph * 0.6); transformed.y += abs(sin(uTime * (6.0 + ph * 3.0) + ph * 20.0)) * 0.13 * min(j, 1.0) * ${cheer.includes(n) ? '1.0' : '0.35'};
           float ex = 0.35 + 0.65 * min(j, 1.0); ${/clap/.test(n) ? 'float w = smoothstep(0.20, 0.38, position.z) * smoothstep(0.85, 1.05, position.y); transformed.x += sign(position.x + 1e-4) * w * 0.085 * (0.5 + 0.5 * sin(uTime * (9.0 + ph * 4.0) + ph * 50.0)) * ex;' : /cheer/.test(n) ? 'float w = smoothstep(1.42, 1.95, position.y) * smoothstep(0.10, 0.24, abs(position.x)); float sw = uTime * (4.5 + ph * 3.0) + ph * 50.0; transformed.x += w * 0.16 * sin(sw) * ex; transformed.z += w * 0.12 * cos(sw * 1.3) * ex; transformed.y -= w * 0.05 * abs(sin(sw)) * ex;' : 'transformed.x += sin(t * 0.31) * 0.03 * h * h;'} }` : '',
         fHead: `${per ? 'varying vec2 vWho;' : ''} uniform sampler2D tNR, tMM; vec3 pbrT(){ return texture2D(tNR, vMapUv).rgb; } mat3 cotan(vec3 N, vec3 p, vec2 uv){ vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, N), f = cross(N, a); vec3 T = e * c.x + f * d.x, B = e * c.y + f * d.y; float i = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-12)); return mat3(T * i, B * i, N); }`,
-        fRough: 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
+        fRough: per ? 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b * 0.4 + 0.6, 0.70, 1.0);' : 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
         fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
     { const P = []; for (const n in sets) if (/^person/.test(n)) for (const q of sets[n]) if (R() < 0.4) P.push(q.x + Math.sin(q.yaw) * 0.32, q.y + (seats.includes(n) ? 1.0 : 1.55), q.z + Math.cos(q.yaw) * 0.32, R()); if (P.length) this.buildFlashes(P); }
     for (const n in sets) {
