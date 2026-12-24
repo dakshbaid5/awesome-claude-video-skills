@@ -1,4 +1,4 @@
-# Dustline
+# Dustline: Ultimate Edition
 
 Freestyle motocross and racing in the browser: three rival riders on the same physics as you, a red desert canyon, two steel kickers, dirt landings and a 1.7 km track. No build step.
 

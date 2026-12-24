@@ -35,12 +35,15 @@ export class Rivals {
     this.list.forEach((r, i) => { const h = dir[k], o = slots[i]; r.bike.crashed = false; r.bike.reset(T[k][0] + Math.cos(h) * o, T[k][1] - Math.sin(h) * o, h, 0); r.drv.lap = 0; r.drv.t = 0; r.drv.place(k); r.drv.off = o; r.crashT = 0; r.done = 0; r.cur = r.prev = snapOf(r.bike); r.rider.trick = null; r.vis = true; });
   }
   /** go: seconds since the gate dropped (negative while waiting). */
-  update(dt, go, player, playerProg, events) {
+  update(dt, go, player, playerProg, events, playerRag) {
     if (!this.on) return; this.acc = Math.min(this.acc + dt, 0.06); const N = this.plan.N;
+    this.seen = [player, ...this.list.map((r) => r.bike)].map((b, i) => { const g = i ? this.list[i - 1].rag : playerRag, lie = b.crashed && g && g.p; return { b, x: lie ? g.p.hips.x : b.pos[0], z: lie ? g.p.hips.z : b.pos[2], v: b.crashed ? 0 : b.speed, down: b.crashed }; });
+    for (const [b, g] of [[player, playerRag], ...this.list.map((r) => [r.bike, r.rag])]) if (b.crashed && g && g.p && g.bike) this.seen.push({ b, x: g.bike.pos.x, z: g.bike.pos.z, v: 0, down: true }); // the fallen bike is an obstacle of its own
     while (this.acc >= H) {
       this.acc -= H;
       for (const r of this.list) {
         const b = r.bike; if (r.crashT) continue; const gap = playerProg - r.drv.prog, boost = this.level * clamp(1 + gap * 0.0010, 0.95, 1.04);
+        r.drv.near = this.seen.filter((o) => o.b !== b && Math.abs(o.x - b.pos[0]) < 40 && Math.abs(o.z - b.pos[2]) < 40);
         const I = r.drv.think(b, H, boost); if (go < 0.12 + r.drv.seed * 0.03) { I.throttle = 0; I.brake = 1; I.steer = 0; }
         if (r.done) { I.throttle = Math.min(I.throttle, 0.4); }
         r.prev = this.acc < 2 * H ? r.cur : r.prev; b.step(H, I); if (this.acc < 2 * H) r.cur = snapOf(b);
@@ -49,7 +52,7 @@ export class Rivals {
       }
       this.bump(player);
     }
-    for (const r of this.list) if (r.crashT) { r.crashT += dt; if (r.rag.p) { r.rag.step(dt); r.rag.hits.length = 0; } if (r.crashT > 2.6) this.recover(r); }
+    for (const r of this.list) if (r.crashT) { r.crashT += dt; if (r.rag.p) { r.rag.step(dt); for (const h of r.rag.hits) if (h.v > 4 && r.crashT > r.rag.puffT) { r.rag.puffT = r.crashT + 0.1; events.push({ type: 'hit', r, p: h.p, v: h.v, vel: h.k === 'bike' ? r.rag.bike.v : r.rag.vel() }); } r.rag.hits.length = 0; } if (r.crashT > 3.2) this.recover(r); }
     void N;
   }
   /** Which way round everyone races. */
@@ -64,7 +67,8 @@ export class Rivals {
       const fx = Math.sin(a.h), fz = Math.cos(a.h), along = dx * fx + dz * fz, side = dx * fz - dz * fx; let nx, nz, dep;
       if (Math.abs(along) < 1.35) { dep = 0.72 - Math.abs(side); const s = Math.sign(side) || 1; nx = fz * s; nz = -fx * s; } else { dep = Math.abs(side) < 0.5 ? 2.0 - Math.abs(along) : 0; const s = Math.sign(along); nx = fx * s; nz = fz * s; }
       if (dep <= 0) continue; const k = Math.min(dep * 0.5, 0.02); a.pos[0] -= nx * k; a.pos[2] -= nz * k; b.pos[0] += nx * k; b.pos[2] += nz * k;
-      const vn = (b.vel[0] - a.vel[0]) * nx + (b.vel[2] - a.vel[2]) * nz; if (vn < 0) { const J = -vn * 0.55; a.vel[0] -= nx * J; a.vel[2] -= nz * J; b.vel[0] += nx * J; b.vel[2] += nz * J; if (vn < -1.2) this.hit = Math.max(this.hit || 0, -vn); }
+      const vn = (b.vel[0] - a.vel[0]) * nx + (b.vel[2] - a.vel[2]) * nz; if (vn < 0) { const J = -vn * 0.55; a.vel[0] -= nx * J; a.vel[2] -= nz * J; b.vel[0] += nx * J; b.vel[2] += nz * J; if (vn < -1.2 && (!i || this.list[0].bike === player)) this.hit = Math.max(this.hit || 0, -vn);
+        const L2 = b.crashed ? null : this.list.find((r) => r.bike === b); if (!i && vn < (Math.abs(along) < 1.35 ? -4.5 : -8) && L2 && !b.airborne) { b.vel[0] += nx * 1.5; b.vel[2] += nz * 1.5; b.vel[1] += 1.2; b.crash('Knocked off', -vn); } } // a hard enough hit from the player puts a rival on the ground
     }
   }
   /** State of every rival for drawing or for the replay buffer. */

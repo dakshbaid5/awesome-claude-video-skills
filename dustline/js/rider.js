@@ -35,7 +35,7 @@ const basisQ = (dir, pole) => { // Y along dir, Z towards pole
 export class Rider {
   constructor(scene, tier, team = null, dirt = undefined) { this.team = team; this.dirt = dirt; this.scene = scene; this.tier = tier; this.ok = false; this.trick = null; this.trickAmt = 0; this.cur = JSON.parse(JSON.stringify(POSE.idle)); this.cur.w = { hL: 0, hR: 0, fL: 0, fR: 0 }; this.phase = 0; this.lag = V(); }
   async load() {
-    const [g, info] = await (Rider.src ||= Promise.all([glb('rider.glb'), json('geo/rider_info.json')])); this.info = info;
+    const [g, info] = await (Rider.src ||= Promise.all([glb('rider.glb'), json('geo/rider_info.json')]).catch((e) => { Rider.src = null; throw e; })); this.info = info;
     // every rider is a skeleton clone of the untouched source; rivals get their own materials and colour maps
     const lod = this.team && !this.tier.fine ? await (Rider.lod ||= glb('rider_lod.glb')) : null, full = {}; if (lod) g.scene.traverse((o) => { if (o.isMesh) full[o.material.name] = o.material; });
     this.root = cloneSkinned((lod || g).scene); { const mm = new Map(), team = this.team, maps = {}; if (team) for (const k of ['kit', 'helmet', 'boots', 'trim']) maps[k] = await texture(`${k}_${team.id}_color.webp`, { srgb: true, aniso: 8, silent: true }).catch(() => null);
