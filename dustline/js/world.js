@@ -114,6 +114,8 @@ void ground(out vec3 alb){
     c *= mix(vec3(1.0), vec3(0.66, 0.50, 0.47), smoothstep(0.60, 0.70, bed2) * 0.7); // dark iron-rich beds
     float along = dot(wp.xz, vec2(bw.z, bw.x)), st0 = vno(vec2(along * 0.42, wp.y * 0.035)), st1 = vno(vec2(along * 0.13 + 9.0, wp.y * 0.02)); c *= 1.0 - 0.42 * smoothstep(0.50, 0.82, st0 * 0.55 + st1 * 0.45); // desert varnish running down the face
     alb = mix(alb, c, b.w); }
+  // scrub too far off to be drawn as plants still darkens the open ground in patches
+  { float sf = smoothstep(90.0, 170.0, dist) * (1.0 - smoothstep(900.0, 1500.0, dist)) * (1.0 - wCl) * (1.0 - trk) * smoothstep(0.86, 0.95, N.y); if (sf > 0.01) { float px = max(length(gx), length(gy2)), dots = smoothstep(0.60, 0.76, vno(wp.xz * 0.62 + 17.0)), avg = 0.16; dots = mix(dots, avg, smoothstep(0.5, 2.5, px)); float pat = smoothstep(0.38, 0.62, n1 * 0.5 + n2 * 0.5); alb = mix(alb, vec3(0.085, 0.080, 0.042), dots * (0.25 + 0.75 * pat) * 0.62 * sf); } }
   // detail normals
   float dn = 1.0 - smoothstep(22.0, 130.0, dist);
   float fn = smoothstep(8.0, 40.0, dist) * 0.6; mat2 RN = mat2(0.788, 0.616, -0.616, 0.788); vec2 gr = RN * g;
@@ -205,12 +207,19 @@ export class World {
       uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false,
       vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
       fragmentShader: `varying vec3 vD; uniform sampler2D tSky; uniform vec3 uSun, uDisc, uGround, uHaze, uHazeSun; uniform float uSunU, uGain, uEnv, uNight; float h3(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
+        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+        // one layer of stars: s cells per unit, share of cells left empty, dot radius
+        vec3 stars(vec3 d, float s, float empty, float r){ vec3 g = d * s, id = floor(g), q = fract(g) - 0.5; vec3 j = vec3(h3(id + 3.1), h3(id + 7.7), h3(id + 1.3)) - 0.5; float m = pow(h3(id + 9.2), 5.0); return step(empty, h3(id)) * smoothstep(r + m * 0.08, 0.0, length(q - j * 0.6)) * (0.10 + 1.6 * m) * mix(vec3(1.0, 0.82, 0.66), vec3(0.72, 0.84, 1.0), h3(id + 5.0)); }
         void main(){ vec3 d = normalize(vD); float az = atan(d.z, d.x) - atan(uSun.z, uSun.x); float el = asin(clamp(d.y, -1.0, 1.0)) * 57.29578;
           float u = fract(uSunU + az / 6.2831853); float v = clamp((90.0 - el) / 94.0, 0.001, 0.999);
           vec2 gx = dFdx(vec2(u, v)), gy = dFdy(vec2(u, v)); gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5); vec3 c = textureGrad(tSky, vec2(u, v), gx, gy).rgb; c = 8.0 * pow(c, vec3(2.4)) * uGain;
           if (uNight > 0.5) { float cl = dot(c, vec3(0.3, 0.6, 0.1)); vec3 g = d * 120.0, id = floor(g), q = fract(g) - 0.5; float h = h3(id); vec3 j = vec3(h3(id + 3.1), h3(id + 7.7), h3(id + 1.3)) - 0.5; float mag = pow(h3(id + 9.2), 6.0);
             float st = step(0.978, h) * smoothstep(0.13 + mag * 0.09, 0.0, length(q - j * 0.6)) * (0.22 + 3.2 * mag) * (1.0 - smoothstep(0.25, 0.9, cl * 0.45)) * (1.0 - uEnv);
-            c = mix(vec3(0.030, 0.040, 0.070), vec3(0.0055, 0.0085, 0.020), smoothstep(0.0, 0.75, d.y)) + min(c, vec3(3.0)) * vec3(0.0065, 0.0080, 0.0125) + st * mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), h3(id + 5.0)); }
+            c = mix(vec3(0.030, 0.040, 0.070), vec3(0.0055, 0.0085, 0.020), smoothstep(0.0, 0.75, d.y)) + min(c, vec3(3.0)) * vec3(0.0065, 0.0080, 0.0125) + st * mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), h3(id + 5.0));
+            if (uEnv < 0.5 && d.y > 0.0) { // the Milky Way, with its dark dust lanes, and the fainter stars around it
+              const vec3 MW = vec3(0.5345, 0.4676, 0.7040); float x = dot(d, MW), w = exp(-x * x * 16.0), core = exp(-x * x * 90.0), n = n3(d * 6.0) * 0.5 + n3(d * 13.0 + 4.0) * 0.3 + n3(d * 29.0 + 9.0) * 0.2, lane = smoothstep(0.44, 0.62, n3(d * 9.0 + 21.0) * 0.6 + n3(d * 21.0 + 2.0) * 0.4) * core;
+              float hi = smoothstep(0.02, 0.35, d.y); c += (vec3(0.030, 0.034, 0.050) * w + vec3(0.075, 0.062, 0.060) * core) * (0.25 + 0.75 * smoothstep(0.25, 0.80, n)) * (1.0 - 0.8 * lane) * hi;
+              c += (stars(d, 210.0, 0.962 - 0.05 * w, 0.21) * 3.2 + stars(d.zxy, 330.0, 0.950 - 0.10 * w, 0.26) * 1.5) * hi * (1.0 - 0.6 * lane); } }
           float s = max(dot(d, uSun), 0.0);
           vec3 hz = mix(uHaze, uHazeSun, 0.18 * s + 0.82 * pow(s, 9.0));
           c = mix(c, hz, exp(-max(el, 0.0) * 0.50) * 0.55);
@@ -318,7 +327,7 @@ export class World {
       return m;
     };
     this.lods = [];
-    const inst = this.field.info.inst, frac = this.tier.plants;
+    const inst = { ...this.field.info.inst }, frac = this.tier.plants; for (const [n, L] of Object.entries(this.scrub())) inst[n] = [...inst[n], ...L];
     for (const name in inst) {
       const list = inst[name].filter((_, i) => !plants[name] || i % 100 < frac * 100);
       const variants = Object.keys(this.geo).filter((k) => k === `${name}_0` || (new RegExp(`^${name}_[a-g]_0$`)).test(k)).map((k) => k.slice(0, -2)).sort();
@@ -330,9 +339,9 @@ export class World {
         });
         const L = []; for (let l = 0; this.geo[`${v}_${l}`]; l++) L.push(this.geo[`${v}_${l}`][0].geo);
         const size = L[0].boundingSphere.radius;
-        const max = { rooibos: 150, othonna: 190, searsia: 420, quiver_01: 900, quiver_02: 900 }[name] || (name.startsWith('cliff') ? 6000 : 1300);
+        const max = { rooibos: 85, othonna: 100, searsia: 300, quiver_01: 900, quiver_02: 900 }[name] || (name.startsWith('cliff') ? 6000 : 1300);
         const steps = L.map((_, l) => (l === L.length - 1 ? max : size * [11, 34, 90][l] * 1.0));
-        this.lods.push(this.addLod(L, mat, items, steps, !plants[name] || true));
+        this.lods.push(Object.assign(this.addLod(L, mat, items, steps, true), { plant: !!plants[name] }));
       });
     }
     // Small stuff scattered procedurally around the rider
@@ -350,12 +359,26 @@ export class World {
       sc(['rock_a', 'rock_b', 'rock_c', 'rock_d'], 'rock', G * 0.16, 60, 0.4, 1.5, true)]);
     this.matFor = matFor;
   }
+  /** Desert scrub within sight of the track: grows in patches, thicker in hollows, never on the racing line, the pad or steep ground. */
+  scrub() {
+    const f = this.field, T = f.info.track, R = rng(4711), out = { rooibos: [], othonna: [], searsia: [] }, near = new Map(), C = 12; // coarse grid of track points
+    for (const [x, z] of T) { const k = Math.floor(x / C) * 9973 + Math.floor(z / C); (near.get(k) || near.set(k, []).get(k)).push([x, z]); }
+    const clear = (x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of near.get((i + a) * 9973 + j + b) || []) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < 110) return false; return true; };
+    const want = { rooibos: 4600, othonna: 2400, searsia: 700 }, size = { rooibos: [0.9, 2.3], othonna: [0.9, 2.6], searsia: [0.55, 1.35] };
+    for (const n in want) for (let tries = 0; out[n].length < want[n] && tries < want[n] * 14; tries++) {
+      const t = T[(R() * T.length) | 0], a = R() * 6.283, d = 11 + 80 * R() ** 1.3, x = t[0] + Math.cos(a) * d, z = t[1] + Math.sin(a) * d; const patch = Math.sin(x * 0.061 + 1.3) * Math.sin(z * 0.053 + 0.4) + 0.6 * Math.sin(x * 0.021 - z * 0.027) + 0.5 * Math.sin(x * 0.17 + z * 0.13);
+      if (R() > 0.30 + patch * 0.6 || Math.abs(x + 5) < 100 && Math.abs(z - 8) < 62 || !clear(x, z) || f.surface(x, z) > 0.12) continue;
+      const nn = f.normal(x, z); if (nn[1] < 0.9) continue; const s = size[n], k = s[0] + (s[1] - s[0]) * R() ** 1.6; out[n].push([x, f.terrain(x, z) - 0.03 * k, z, k, R() * 6.283, nn[2] * 0.5, -nn[0] * 0.5]);
+    }
+    return out;
+  }
   addLod(geos, mat, items, steps, cast) {
     const meshes = geos.map((g, l) => { const m = new THREE.InstancedMesh(g, mat, items.length); m.count = 0; m.frustumCulled = false; m.castShadow = cast && l < 2; m.receiveShadow = l === 0; this.scene.add(m); return m; });
     return { meshes, items, steps };
   }
   updateLods(cam) {
     const q = this.tier.lod, c = cam.position, fw = this.lf || cam.getWorldDirection(new THREE.Vector3()), ty = Math.tan((cam.fov + 8) * Math.PI / 360), cc = Math.cos(Math.min(Math.atan(Math.hypot(ty, ty * cam.aspect)) + 0.20, 3)); // what lies well outside the view is not drawn at all
+    if (this.folk) { for (const L of this.lods) if (L.plant) L.items = L.items.filter((i) => !this.folk.has(Math.round(i.x / 2) * 4099 + Math.round(i.z / 2))); this.folk = null; } // no bushes growing through people or barriers
     for (const L of this.lods) {
       const n = L.meshes.map(() => 0);
       for (const it of L.items) {
@@ -504,6 +527,7 @@ export class World {
         fHead: `${per ? 'varying vec2 vWho;' : ''} uniform sampler2D tNR, tMM; vec3 pbrT(){ return texture2D(tNR, vMapUv).rgb; } mat3 cotan(vec3 N, vec3 p, vec2 uv){ vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, N), f = cross(N, a); vec3 T = e * c.x + f * d.x, B = e * c.y + f * d.y; float i = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-12)); return mat3(T * i, B * i, N); }`,
         fRough: per ? 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b * 0.4 + 0.6, 0.70, 1.0);' : 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
         fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
+    this.folk = new Set(); for (const n in sets) for (const q of sets[n]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.folk.add((Math.round(q.x / 2) + a) * 4099 + Math.round(q.z / 2) + b);
     { const P = []; for (const n in sets) if (/^person/.test(n)) for (const q of sets[n]) if (R() < 0.4) P.push(q.x + Math.sin(q.yaw) * 0.32, q.y + (seats.includes(n) ? 1.0 : 1.55), q.z + Math.cos(q.yaw) * 0.32, R()); if (P.length) this.buildFlashes(P); }
     for (const n in sets) {
       const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), keep = per ? this.tier.crowd || 1 : 1, size = L[0].boundingSphere.radius;
