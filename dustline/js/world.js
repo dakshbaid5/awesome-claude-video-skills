@@ -488,6 +488,7 @@ export class World {
     const gy = (x, z) => f.terrain(x, z), put = (n, x, z, yaw, o = {}) => { if (!n || !info[n]) return; (sets[n] ||= []).push({ x, z, y: (o.y ?? gy(x, z)) + (o.dy || 0), yaw, s: o.s || 1, c: o.c }); if (o.solid) for (const [dx, dz, r] of o.solid) { const c = Math.cos(yaw), s = Math.sin(yaw); f.addSolid(x + dx * c + dz * s, z - dx * s + dz * c, r, gy(x, z) + (o.top || 3)); } };
     const recent = [], pick = (l) => { let n; for (let i = 0; i < 9; i++) { n = l[Math.floor(R() * l.length)]; if (!recent.includes(n)) break; } recent.push(n); if (recent.length > Math.min(3, l.length - 1)) recent.shift(); return n; }, P = (re) => has(re)[0];
     const seats = has(/^person.*(sit|seat)/), cheer = has(/^person.*(cheer|clap|arms|point|phone|film)/), stand = names.filter((n) => /^person/.test(n) && !seats.includes(n) && !cheer.includes(n)), bar = P(/barrier(?!.*(plastic|water))/), hyd = P(/(plastic|water).*barrier|barrier.*(plastic|water)/), stands = P(/bleacher|grandstand/), truck = P(/^(truck|transporter)/), tent = P(/tent|canopy/), tower = P(/tower/), gen = P(/generator/), hay = P(/hay/), pal = P(/pallet/), cont = P(/container/), pick2 = P(/pickup/), van = P(/^van/), can = P(/can$|jerry|fuel/), spk = P(/speaker|pa_/);
+    if (this.place) this.place({ put, pick, R, info, seats, cheer, stand, gy, f, kinds: { bar, hyd, stands, truck, tent, tower, gen, hay, pal, cont, pick2, van, can, spk } }); else { // another game built on this world sets out its own scenery
     const wall = (x0, x1, z, yaw) => { for (let x = x0; x < x1; x += 2.32) { put(bar, x + 1.16, z + (R() - 0.5) * 0.08, yaw + (R() - 0.5) * 0.04, { solid: [[-0.6, 0, 0.62], [0.6, 0, 0.62]], top: 1.1 }); } };
     wall(-58, 78, -41.6, 0); wall(-36, 78, 52.4, Math.PI);
     const crowd = (x, z, yaw, k = 1) => put(R() < 0.55 * k && cheer.length ? pick(cheer) : pick(stand), x, z, yaw + (R() - 0.5) * 0.7, { s: 0.95 + R() * 0.09, c: R() });
@@ -509,6 +510,7 @@ export class World {
     for (const x of [-40, 6, 54]) { put(spk, x, -45.4, 0.1); put(spk, x, 56.4, Math.PI); }
     for (let i = 0; i < 16; i++) { put(hay, 78 + (R() - 0.5) * 0.3, -36 + i * 1.45, Math.PI / 2 + (R() - 0.5) * 0.12, { solid: [[0, 0, 0.7]], top: 0.6 }); if (i % 3) put(hay, 78, -35.3 + i * 1.45, Math.PI / 2 + (R() - 0.5) * 0.2, { dy: 0.47 }); }
     for (let i = 0; i < 12; i++) put(hyd, 77.5, -8 + i * 1.9, Math.PI / 2 + (R() - 0.5) * 0.06, { solid: [[-0.5, 0, 0.5], [0.5, 0, 0.5]], top: 1 });
+    }
     // materials per atlas; the crowd hops and sways in the vertex shader
     const load = (a) => (tex[a] ||= Promise.all([texture(`${a}_d.webp`, { dir: 'venue/', srgb: true, repeat: true, aniso: 8 }), texture(`${a}_n.webp`, { dir: 'venue/', repeat: true, aniso: 8 }), a === 'people' ? null : texture(`${a}_m.webp`, { dir: 'venue/', repeat: true, aniso: 4 }).catch(() => null)])), mats = {};
     const matOf = async (n) => { const i = info[n], per = /^person/.test(n), k = i.atlas + (per ? 'c' + (/clap/.test(n) ? 2 : cheer.includes(n) ? 1 : 0) : '') + (i.doubleSided ? 'd' : ''); if (mats[k]) return mats[k]; const [d, nm, mm] = await load(i.atlas);

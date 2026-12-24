@@ -15,7 +15,7 @@ class MotionBlur extends PP.Effect {
       { attributes: PP.EffectAttribute.DEPTH | PP.EffectAttribute.CONVOLUTION, uniforms: new Map([['uInv', new THREE.Uniform(new THREE.Matrix4())], ['uPrev', new THREE.Uniform(new THREE.Matrix4())], ['uAmt', new THREE.Uniform(0.5)], ['uKeep', new THREE.Uniform(new THREE.Vector4())], ['uKeepR', new THREE.Uniform(new THREE.Vector2(1.6, 4.5))]]) });
     this.cam = cam; this.pv = new THREE.Matrix4(); this.first = true;
   }
-  frame(dt, keep, on) { const u = this.uniforms, c = this.cam, m = new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (this.first) { this.pv.copy(m); this.first = false; } u.get('uPrev').value.copy(this.pv); u.get('uInv').value.copy(m).invert(); u.get('uAmt').value = on ? Math.min(0.30 * (1 / 60) / Math.max(dt, 1 / 240) * 1.0, 1.0) : 0; u.get('uKeep').value.set(keep.x, keep.y, keep.z, 1); this.pv.copy(m); }
+  frame(dt, keep, on) { const u = this.uniforms, c = this.cam, m = new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (this.first) { this.pv.copy(m); this.first = false; } u.get('uPrev').value.copy(this.pv); u.get('uInv').value.copy(m).invert(); u.get('uAmt').value = on ? Math.min(0.30 * (this.k || 1) * (1 / 60) / Math.max(dt, 1 / 240) * 1.0, 1.0) : 0; u.get('uKeep').value.set(keep.x, keep.y, keep.z, 1); this.pv.copy(m); }
   cut() { this.first = true; }
 }
 class Grade extends PP.Effect {
