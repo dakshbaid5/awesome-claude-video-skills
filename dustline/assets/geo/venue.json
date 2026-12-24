@@ -1,0 +1,363 @@
+{
+ "barrier": {
+  "atlas": "metal",
+  "doubleSided": false,
+  "tris": [
+   780,
+   204
+  ],
+  "size": [
+   2.43,
+   1.119,
+   0.64
+  ],
+  "lods": 2
+ },
+ "bleacher": {
+  "atlas": "metal",
+  "doubleSided": false,
+  "rows": [
+   [
+    0.44,
+    1.27
+   ],
+   [
+    0.74,
+    0.61
+   ],
+   [
+    1.04,
+    -0.05
+   ],
+   [
+    1.34,
+    -0.71
+   ],
+   [
+    1.64,
+    -1.37
+   ]
+  ],
+  "tris": [
+   7824,
+   1854
+  ],
+  "size": [
+   8.035,
+   2.66,
+   3.48
+  ],
+  "lods": 2
+ },
+ "tower": {
+  "atlas": "metal",
+  "doubleSided": false,
+  "tris": [
+   3708,
+   1156
+  ],
+  "size": [
+   3.014,
+   8.174,
+   1.98
+  ],
+  "lods": 2
+ },
+ "person_01_stand": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   3060,
+   715
+  ],
+  "size": [
+   0.563,
+   1.832,
+   0.43
+  ],
+  "lods": 2
+ },
+ "person_02_stand": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   2986,
+   748
+  ],
+  "size": [
+   0.569,
+   1.71,
+   0.388
+  ],
+  "lods": 2
+ },
+ "person_03_cheer": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   2889,
+   670
+  ],
+  "size": [
+   0.821,
+   2.028,
+   0.473
+  ],
+  "lods": 2
+ },
+ "person_04_clap": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   3063,
+   906
+  ],
+  "size": [
+   0.521,
+   1.708,
+   0.624
+  ],
+  "lods": 2
+ },
+ "person_05_film": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   2902,
+   814
+  ],
+  "size": [
+   0.581,
+   1.865,
+   0.645
+  ],
+  "lods": 2
+ },
+ "person_06_sit": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   3059,
+   717
+  ],
+  "size": [
+   0.754,
+   1.293,
+   0.708
+  ],
+  "lods": 2
+ },
+ "person_07_sit": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   2989,
+   766
+  ],
+  "size": [
+   0.531,
+   1.264,
+   0.805
+  ],
+  "lods": 2
+ },
+ "person_08_cheer": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   3150,
+   1019
+  ],
+  "size": [
+   0.845,
+   1.962,
+   0.412
+  ],
+  "lods": 2
+ },
+ "person_09_stand": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   2892,
+   671
+  ],
+  "size": [
+   0.76,
+   1.817,
+   0.412
+  ],
+  "lods": 2
+ },
+ "person_10_stand": {
+  "atlas": "people",
+  "doubleSided": true,
+  "tris": [
+   3062,
+   869
+  ],
+  "size": [
+   0.66,
+   1.652,
+   0.376
+  ],
+  "lods": 2
+ },
+ "pickup": {
+  "atlas": "vehicles",
+  "doubleSided": false,
+  "tris": [
+   19617,
+   4070,
+   1307
+  ],
+  "size": [
+   2.044,
+   1.682,
+   5.209
+  ],
+  "lods": 3
+ },
+ "container": {
+  "atlas": "props",
+  "doubleSided": false,
+  "tris": [
+   4199,
+   420
+  ],
+  "size": [
+   2.44,
+   2.59,
+   6.06
+  ],
+  "lods": 2
+ },
+ "barrier_plastic": {
+  "atlas": "props",
+  "doubleSided": false,
+  "tris": [
+   2400,
+   260
+  ],
+  "size": [
+   1.617,
+   1.0,
+   0.677
+  ],
+  "lods": 2
+ },
+ "hay": {
+  "atlas": "props",
+  "doubleSided": false,
+  "tris": [
+   2760,
+   372
+  ],
+  "size": [
+   2.41,
+   1.301,
+   1.12
+  ],
+  "lods": 2
+ },
+ "pallet": {
+  "atlas": "props",
+  "doubleSided": false,
+  "tris": [
+   1500,
+   240
+  ],
+  "size": [
+   1.197,
+   0.143,
+   0.82
+  ],
+  "lods": 2
+ },
+ "generator": {
+  "atlas": "props",
+  "doubleSided": false,
+  "tris": [
+   5199,
+   1248
+  ],
+  "size": [
+   0.924,
+   0.61,
+   0.59
+  ],
+  "lods": 2
+ },
+ "can": {
+  "atlas": "props",
+  "doubleSided": false,
+  "tris": [
+   1299,
+   260
+  ],
+  "size": [
+   0.349,
+   0.454,
+   0.172
+  ],
+  "lods": 2
+ },
+ "tent": {
+  "atlas": "props",
+  "doubleSided": true,
+  "tris": [
+   4396,
+   226
+  ],
+  "size": [
+   3.96,
+   3.081,
+   3.96
+  ],
+  "lods": 2
+ },
+ "speaker": {
+  "atlas": "props",
+  "doubleSided": false,
+  "tris": [
+   2796,
+   70
+  ],
+  "size": [
+   1.588,
+   2.566,
+   1.206
+  ],
+  "lods": 2
+ },
+ "truck": {
+  "atlas": "truck",
+  "doubleSided": false,
+  "tris": [
+   26508,
+   5224,
+   1313
+  ],
+  "size": [
+   3.006,
+   4.038,
+   17.82
+  ],
+  "lods": 3
+ },
+ "van": {
+  "atlas": "vehicles",
+  "doubleSided": false,
+  "tris": [
+   15728,
+   3957,
+   1007
+  ],
+  "size": [
+   2.537,
+   2.22,
+   5.293
+  ],
+  "lods": 3
+ }
+}

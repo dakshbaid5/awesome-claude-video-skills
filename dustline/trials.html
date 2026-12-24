@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dustline Trials</title>
+<meta name="claude:search" content="Dustline Trials is a side-on motorbike trials game that runs in the browser. Balance a bike over logs, containers, rope bridges, see-saws, boulders and loops on ten desert courses, against the clock and your own faults, with checkpoints, medals and a rival ghost.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--ink:#0b0d12;--bone:#f3f0e8;--blue:#0a36cf;--volt:#d4ff12;--red:#ff4a26;--dim:rgba(243,240,232,.66);--f:"Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#1a0f0a;color:var(--bone);font:500 16px/1.4 var(--f);font-stretch:85%;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--volt);outline-offset:3px}
+.num{font-variant-numeric:tabular-nums}
+#load{position:fixed;inset:0;z-index:50;background:#170c07;display:grid;place-content:end start;padding:clamp(24px,6vw,72px);gap:14px;transition:opacity .9s .1s}
+#load.gone{opacity:0;pointer-events:none}
+#load h1,.title{font-style:italic;font-weight:900;font-size:clamp(56px,11vw,168px);line-height:.82;letter-spacing:-.045em;text-transform:uppercase}
+#load .rail{width:min(420px,70vw);height:4px;background:rgba(255,255,255,.14)}
+#bar{height:100%;background:var(--volt);transform-origin:0 0;transform:scaleX(0);transition:transform .25s}
+#load.err .rail{display:none}#loadmsg{color:var(--dim);max-width:46ch}
+.panel{position:fixed;inset:0;z-index:20;display:none;padding:clamp(20px,4.5vw,64px);overflow:auto}
+.panel.on{display:flex}
+.panel::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,7,4,.72),rgba(14,7,4,.38) 38%,transparent 64%)}
+.title{font-size:clamp(64px,10.5vw,176px);text-shadow:0 2px 40px rgba(20,8,2,.35)}
+.title+p{color:var(--bone);margin-top:14px;font-size:clamp(16px,1.35vw,20px);max-width:34ch}
+.modes{display:grid;gap:2px;width:min(430px,100%)}
+.modes button{display:flex;justify-content:space-between;align-items:baseline;padding:13px 18px 12px;background:rgba(11,13,18,.62);font-size:26px;font-weight:700;font-style:italic;transition:background .15s,color .15s,padding .15s}
+.modes button small{font-size:15px;font-weight:500;font-style:normal;color:var(--dim)}
+.modes button:hover,.modes button:focus-visible{background:var(--volt);color:var(--ink);padding-left:26px}
+.modes button:hover small,.modes button:focus-visible small{color:rgba(11,13,18,.7)}
+.links{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:18px}
+.links button{padding:8px 0;color:var(--bone);border-bottom:2px solid transparent}.links button:hover{border-color:var(--volt)}
+.sheet{align-self:center;width:min(560px,100%);display:grid;gap:22px;align-content:center;margin:auto 0}
+.sheet h2{font-size:clamp(34px,4vw,56px);font-style:italic;font-weight:900;letter-spacing:-.02em;line-height:1}
+.sheet .links{margin:0}
+.sheet a{color:#d4ff12}
+.sheet p:empty{display:none}
+ul{list-style:none;padding:0}
+.row{display:grid;grid-template-columns:1fr minmax(150px,210px);align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid rgba(243,240,232,.18)}
+.row small{display:block;color:var(--dim);font-size:14px}
+select{background:rgba(11,13,18,.75);border:1px solid rgba(243,240,232,.3);padding:9px 10px;width:100%}select option{background:#14161c}
+input[type=range]{width:100%;accent-color:var(--volt)}input[type=checkbox]{width:22px;height:22px;accent-color:var(--volt);justify-self:end}
+#reload{display:none;background:var(--volt);color:var(--ink);padding:12px 18px;font-weight:700;justify-self:start}#reload.on{display:block}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;align-items:center}.keys dt{display:flex;gap:4px}.keys kbd{font:inherit;font-size:14px;min-width:28px;text-align:center;padding:3px 8px;background:rgba(243,240,232,.14);border-bottom:2px solid rgba(243,240,232,.35)}.keys dd{margin:0;color:var(--dim)}
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:0 1px 10px rgba(20,8,2,.55)}
+[data-state=play] #hud{opacity:1}.nohud #hud,.nohud .strip{opacity:0!important}
+.sws{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sw{display:grid;gap:6px;padding:6px 6px 8px;background:rgba(11,13,18,.62);font-size:15px;text-align:left}.sw i{display:block;height:44px}.sw[aria-pressed=true]{background:var(--bone);color:var(--ink)}#garage .sheet{gap:14px}#garage h3{margin:6px 0 0;font-size:18px;font-weight:700}#garage .sheet{width:min(460px,100%)}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(120px,22vw,300px);font-weight:900;font-style:italic;opacity:0;transition:opacity .25s;text-shadow:0 6px 40px rgba(0,0,0,.35);pointer-events:none}#count.on{opacity:1}#count.go{color:var(--volt)}
+#feed{position:absolute;left:50%;top:13%;transform:translateX(-50%);display:grid;justify-items:center;gap:8px;text-align:center;width:min(92vw,900px)}
+.pop{animation:in .28s cubic-bezier(.2,1.4,.4,1);transition:opacity .4s,transform .4s}.pop.out{opacity:0;transform:translateY(-14px)}.pop b{display:block;font-size:clamp(24px,3.1vw,46px);font-weight:900;font-style:italic;line-height:1.02;letter-spacing:-.015em}.pop span{font-size:17px}
+.pop.hot b{color:var(--volt)}.pop.win b{background:var(--blue);padding:4px 16px 6px}.pop.quiet b{font-size:20px;font-weight:600}
+.pop:nth-child(n+2){opacity:.6;scale:.72}
+@keyframes in{from{opacity:0;scale:1.35}}
+#tex{position:fixed;right:clamp(16px,3vw,44px);bottom:6px;z-index:11;font-size:13px;color:var(--dim);opacity:0;transition:opacity .4s}#tex.on{opacity:1}
+#fps{position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:11;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;pointer-events:none}#fps:empty{display:none}
+.xb{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;margin-right:4px;border-radius:13px;border:1.5px solid rgba(243,240,232,.55);background:rgba(11,13,18,.6);font-size:13px;font-weight:700;font-style:normal;vertical-align:middle}.xb.a{color:#7fd069}.xb.b{color:#ff7a68}.xb.x{color:#6db4ff}.xb.y{color:#ffd24a}#hint .xb{margin:0 1px;height:23px;min-width:23px;font-size:12px}#controls h3{margin:18px 0 8px;font-size:18px;font-style:italic}
+.tb{position:absolute;background:rgba(11,13,18,.45);border:1.5px solid rgba(243,240,232,.35);display:grid;place-items:center;font-weight:700;font-style:italic}.tb.dn{background:var(--volt);color:var(--ink)}
+#controls::before,#credits::before,#settings::before{background:rgba(14,7,4,.74)}
+#menu{flex-direction:row;justify-content:space-between;gap:28px;align-items:stretch}
+#menu .left{display:flex;flex-direction:column;gap:16px;width:min(400px,100%);flex:none}
+#menu .title{font-size:clamp(46px,6vw,96px)}#menu .title em{display:block;color:var(--volt);font-style:inherit}.title+p{margin-top:10px;font-size:16px;color:var(--dim)}
+#courses{display:grid;gap:2px}#courses button{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:center;padding:8px 14px 7px;background:rgba(11,13,18,.62);font-size:21px;font-weight:700;font-style:italic;line-height:1.2}#courses small{font-size:15px;font-weight:500;font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}
+#courses button:hover{background:rgba(11,13,18,.85)}#courses button.sel{background:var(--bone);color:var(--ink)}#courses button.sel small{color:rgba(11,13,18,.7)}
+.medal{width:16px;height:16px;border-radius:50%;border:2px solid rgba(243,240,232,.4);display:block}.sel .medal{border-color:rgba(11,13,18,.35)}.medal[data-m="1"]{background:#c27b46;border-color:#c27b46}.medal[data-m="2"]{background:#bcc7d1;border-color:#bcc7d1}.medal[data-m="3"]{background:#ffc62e;border-color:#ffc62e}.medal[data-m="4"]{background:#8fe6ff;border-color:#8fe6ff}
+#detail{align-self:flex-end;width:min(470px,44vw);display:grid;gap:10px;padding:20px 22px 22px;background:rgba(11,13,18,.72)}#detail h2{font-size:clamp(28px,3vw,44px);font-style:italic;font-weight:900;line-height:1;letter-spacing:-.02em}#dlevel{color:var(--dim);margin-top:-4px}#dprof svg{display:block;width:100%;height:auto}#dt{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:15px}#dt li{display:flex;gap:10px;align-items:center;color:var(--dim);font-variant-numeric:tabular-nums}#dt li.got{color:var(--bone)}
+.go{background:var(--volt);color:var(--ink);font-size:30px;font-weight:900;font-style:italic;padding:12px 20px 11px;line-height:1.1}.go:hover{background:var(--bone)}.go:focus-visible{outline-color:var(--bone)}
+#run{position:absolute;left:0;right:0;top:clamp(14px,2.6vh,30px);display:grid;justify-items:center;gap:10px}#nums{display:flex;gap:34px;align-items:baseline}#clock{font-size:clamp(38px,4vw,62px);font-weight:900;font-style:italic;line-height:1;min-width:5ch;text-align:center}#nums p{font-size:17px}#faults{font-size:clamp(30px,2.8vw,44px);font-weight:900;font-style:italic;color:var(--volt);line-height:1}#cname{font-size:17px;min-width:8ch;text-align:right}
+#track{position:relative;width:min(620px,74vw);height:6px;background:rgba(11,13,18,.5)}#prog{height:100%;background:var(--bone);transform-origin:0 0;transform:scaleX(0)}#cps i{position:absolute;top:-5px;width:4px;height:16px;margin-left:-2px;background:rgba(243,240,232,.55)}#cps i.on{background:var(--volt)}#me,#gh{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--volt);border:3px solid var(--ink)}#gh{background:#ff3b52}#gh[hidden]{display:none}
+#gauge{position:absolute;right:clamp(16px,3vw,44px);bottom:clamp(16px,3vw,40px);display:flex;align-items:baseline;gap:8px}#spd{font-size:clamp(44px,4.6vw,72px);font-weight:900;font-style:italic;line-height:.8}#unit{color:var(--dim)}
+#feed{top:19%}#crash{position:absolute;left:0;right:0;top:32%;text-align:center;opacity:0;transition:opacity .2s}#crash.on{opacity:1}#crashwhy{font-size:clamp(36px,6vw,84px);font-weight:900;font-style:italic;line-height:1}#crash p{font-size:18px}
+#hint{position:absolute;left:50%;bottom:clamp(20px,4vh,44px);transform:translateX(-50%);opacity:0;transition:opacity .5s;text-align:center;width:min(64vw,760px);font-size:18px}#hint.on{opacity:1}.nohud #hud{opacity:0!important}
+#overm{font-size:clamp(64px,9vw,140px);font-weight:900;font-style:italic;line-height:.85;letter-spacing:-.03em}#overm[data-m="1"]{color:#e09a63}#overm[data-m="2"]{color:#d3dce4}#overm[data-m="3"]{color:#ffc62e}#overm[data-m="4"]{color:#8fe6ff}#overt{font-size:44px;font-weight:800;font-style:italic;line-height:1}.oline{display:flex;gap:22px;align-items:baseline;flex-wrap:wrap}[hidden]{display:none!important}
+#garage .sheet{gap:14px;width:min(460px,100%)}#garage h3,#controls h3{margin:6px 0 0;font-size:18px;font-weight:700}
+#touch{position:fixed;inset:0;z-index:12;display:none;pointer-events:none}.touch[data-state=play] #touch{display:block}#touch>*{pointer-events:auto;touch-action:none}.touch #hint{display:none}
+#tback{left:calc(18px + env(safe-area-inset-left));bottom:24px;width:92px;height:92px}#tfwd{left:calc(120px + env(safe-area-inset-left));bottom:24px;width:92px;height:92px}#tgas{right:calc(18px + env(safe-area-inset-right));bottom:24px;width:92px;height:118px}#tbrk{right:calc(120px + env(safe-area-inset-right));bottom:24px;width:84px;height:84px}#thop{right:calc(120px + env(safe-area-inset-right));bottom:118px;width:84px;height:48px}#tcp{right:14px;top:12px;width:104px;height:44px}#tmenu{left:14px;top:12px;width:72px;height:44px}.touch #gauge{bottom:auto;top:70px}.touch #cname{display:none}
+@media (min-width:1000px){#controls .sheet{width:min(980px,100%);grid-template-columns:1fr 1fr;gap:14px 48px;align-items:start}#controls h2,#controls p,#controls .links{grid-column:1/-1}}
+@media (max-width:860px){#menu{flex-direction:column}#detail{align-self:stretch;width:auto}#menu .left{width:auto}.panel::before{background:linear-gradient(rgba(14,7,4,.66),rgba(14,7,4,.2) 40%,rgba(14,7,4,.72))}}
+@media (max-height:760px){#courses button{padding:5px 14px 4px;font-size:18px}#menu .title{font-size:44px}#menu .left{gap:10px}}
+@media (max-height:520px){#menu{padding-top:12px;padding-bottom:10px}#menu .title{font-size:30px}.title+p{display:none}#courses{grid-template-columns:1fr 1fr}#courses button{font-size:15px;padding:6px 10px}#detail{gap:6px;padding:12px 14px}#dtip,#dt{display:none}.go{font-size:22px;padding:8px 14px}.links{margin-top:4px;gap:2px 18px}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","postprocessing":"./vendor/postprocessing.js","three/examples/jsm/":"./vendor/addons/"}}</script>
+</head>
+<body data-state="boot">
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+<div id="load"><h1>Dustline<br>Trials</h1><div class="rail"><div id="bar"></div></div><p id="loadmsg">Loading the canyon</p></div>
+
+<div id="hud">
+  <div id="run"><div id="nums"><p id="cname"></p><div id="clock" class="num">0:00.00</div><p><span id="faults" class="num">0</span> <span id="faultw">faults</span></p></div><div id="track"><div id="prog"></div><div id="cps"></div><div id="gh" hidden></div><div id="me"></div></div></div>
+  <div id="feed" aria-live="polite"></div>
+  <div id="crash"><div id="crashwhy">Crash</div><p id="crashkey"></p></div>
+  <div id="count" aria-live="assertive"></div>
+  <div id="hint"></div>
+  <div id="gauge"><span id="spd" class="num">0</span><span id="unit">km/h</span></div>
+</div>
+<div id="tex"></div><div id="fps"></div>
+<div id="touch"><button class="tb" id="tback" data-touch="back">Lean back</button><button class="tb" id="tfwd" data-touch="fwd">Lean fwd</button><button class="tb" id="tgas" data-touch="gas">Gas</button><button class="tb" id="tbrk" data-touch="brake">Brake</button><button class="tb" id="thop" data-touch="hop">Hop</button><button class="tb" id="tcp">Checkpoint</button><button class="tb" id="tmenu">Menu</button></div>
+
+<section class="panel" id="menu">
+  <div class="left"><div><h1 class="title">Dustline <em>Trials</em></h1><p id="medaln"></p></div><div id="courses"></div><div class="links"><button data-go="garage">Garage</button><button data-go="controls">Controls</button><button data-go="settings">Settings</button><button data-go="full">Full screen</button><button data-go="credits">Credits</button></div></div>
+  <div id="detail"><h2 id="dname"></h2><p id="dlevel"></p><div id="dprof"></div><p id="dtip"></p><ul id="dt"></ul><button class="go" data-go="ride">Ride</button></div>
+</section>
+<section class="panel" id="pause"><div class="sheet"><div><h2>Paused</h2><p id="pname"></p></div><div class="modes"><button data-go="resume">Resume</button><button data-go="restart">Restart course</button><button data-go="menu">All courses</button></div><div class="links"><button data-go="controls">Controls</button><button data-go="settings">Settings</button></div></div></section>
+<section class="panel" id="over"><div class="sheet"><div id="overm"></div><div class="oline"><span id="overt" class="num"></span><span id="overf"></span><span id="overn"></span></div><p id="overgoal"></p><div class="modes"><button id="overnext" data-go="next">Next</button><button data-go="restart">Ride again</button><button data-go="menu">All courses</button></div></div></section>
+<section class="panel" id="garage"><div class="sheet"><h2>Garage</h2><h3>Bike</h3><div class="sws" id="g-bike"></div><h3>Riding gear</h3><div class="sws" id="g-kit"></div><div class="links"><button data-go="back">Done</button></div></div></section>
+<section class="panel" id="controls"><div class="sheet"><h2>Controls</h2>
+  <div><h3>Keyboard</h3><dl class="keys"><dt><kbd>W</kbd> or <kbd>↑</kbd></dt><dd>Gas</dd><dt><kbd>S</kbd> or <kbd>↓</kbd></dt><dd>Brake. Hold it when stopped to roll back</dd><dt><kbd>A</kbd> or <kbd>←</kbd></dt><dd>Lean back: lift the front, backflip in the air</dd><dt><kbd>D</kbd> or <kbd>→</kbd></dt><dd>Lean forward: grip on climbs, front flip in the air</dd><dt><kbd>Space</kbd></dt><dd>Hold to crouch, let go to hop</dd><dt><kbd>Backspace</kbd></dt><dd>Back to the checkpoint, one fault</dd><dt><kbd>R</kbd></dt><dd>Restart the course</dd><dt><kbd>C</kbd> <kbd>H</kbd></dt><dd>Camera distance, hide the display</dd><dt><kbd>Esc</kbd></dt><dd>Pause</dd></dl></div>
+  <div><h3>Xbox controller</h3><dl class="keys"><dt><i class="xb">RT</i></dt><dd>Gas</dd><dt><i class="xb">LT</i></dt><dd>Brake. Hold it when stopped to roll back</dd><dt><i class="xb">LS</i></dt><dd>Lean back and forward</dd><dt><i class="xb a">A</i></dt><dd>Hold to crouch, let go to hop</dd><dt><i class="xb b">B</i></dt><dd>Back to the checkpoint, one fault</dd><dt><i class="xb y">Y</i></dt><dd>Camera distance</dd><dt><i class="xb">View</i></dt><dd>Restart the course</dd><dt><i class="xb">Menu</i></dt><dd>Pause</dd></dl></div>
+  <p>The triggers and the stick are analogue: half a trigger is half the gas. Land with both wheels on the slope, and lean before the obstacle, not on it.</p><div class="links"><button data-go="back">Back</button></div></div></section>
+<section class="panel" id="settings"><div class="sheet"><h2>Settings</h2><div>
+  <label class="row"><span>Graphics<small>Ultra streams 4K textures and needs a strong graphics card</small></span><select data-opt="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra 4K</option></select></label>
+  <label class="row"><span>Ghost<small>Vanta’s run is the platinum pace</small></span><select data-opt="ghost"><option value="rival">Vanta</option><option value="mine">My best run</option><option value="off">Off</option></select></label>
+  <label class="row"><span>Camera distance</span><select data-opt="cam"><option value="0">Close</option><option value="1">Standard</option><option value="2">Wide</option></select></label>
+  <label class="row"><span>Speed</span><select data-opt="units"><option>km/h</option><option>mph</option></select></label>
+  <label class="row"><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-opt="volume"></label>
+  <label class="row"><span>Controller vibration</span><input type="checkbox" data-opt="rumble"></label>
+  <label class="row"><span>Motion blur</span><input type="checkbox" data-opt="blur"></label>
+  <label class="row"><span>Show frame rate</span><input type="checkbox" data-opt="fps"></label></div>
+  <button id="reload">Reload to apply graphics</button><div class="links"><button data-go="back">Back</button></div></div></section>
+<section class="panel" id="credits"><div class="sheet"><h2>Credits</h2>
+  <p>Code, physics, terrain, track, liveries and riding gear made for Dustline Trials. It builds on this work:</p>
+  <p>“2 stroke dirt-bike” and “Dirtbike helmet” by csharp122705, and “Moto Cross Boots” by petar.gachev, from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. All three were remodelled, retextured or rigged here.</p>
+  <p id="venuecred">Paddock vehicles from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, all retextured here: “DAF XF 95” by Kabourek Roman, “Semi Trailer” by NoblecatSoft, “Old Chevy van” and “Generic Japan pickup” by Daniel Zhabotinsky, “Freight shipping container” by sousinho, “Plastic Barrier” by HardWireStudio, “Hay_HP” by ta.holovan, “EUR Pallet” by spogna. Spectators built with MakeHuman (CC0), with garments by Elvaerwyn and Mindfront (CC BY 4.0) and punkduck (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>), modified.</p>
+  <p>Ground, rock and plant scans and skies from Poly Haven, body mesh from MakeHuman, and field recordings from freesound.org, all CC0. Drawn with three.js, postprocessing and N8AO; physics by planck.js.</p>
+  <div class="links"><button data-go="back">Back</button></div></div></section>
+<script type="module" src="js/trials/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,223 @@
+{
+ "engine_idle": {
+  "file": "engine_idle.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 2.253333,
+  "gain": 0.55,
+  "baseHz": 15.0,
+  "rpm": 1800
+ },
+ "engine_low": {
+  "file": "engine_low.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.889229,
+  "gain": 0.7,
+  "baseHz": 26.0,
+  "rpm": 3120
+ },
+ "engine_mid": {
+  "file": "engine_mid.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.646327,
+  "gain": 0.85,
+  "baseHz": 38.0,
+  "rpm": 4560
+ },
+ "engine_midhigh": {
+  "file": "engine_midhigh.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.360748,
+  "gain": 0.95,
+  "baseHz": 54.0,
+  "rpm": 6480
+ },
+ "engine_high": {
+  "file": "engine_high.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.725624,
+  "gain": 1,
+  "baseHz": 71.0,
+  "rpm": 8520
+ },
+ "engine_top": {
+  "file": "engine_top.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.630862,
+  "gain": 1,
+  "baseHz": 92.0,
+  "rpm": 11040
+ },
+ "engine_limiter": {
+  "file": "engine_limiter.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.598254,
+  "gain": 1,
+  "baseHz": 92.0,
+  "rpm": 11040
+ },
+ "engine_coast_low": {
+  "file": "engine_coast_low.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.561179,
+  "gain": 0.5,
+  "baseHz": 34.0,
+  "rpm": 4080
+ },
+ "engine_coast_mid": {
+  "file": "engine_coast_mid.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 1.688186,
+  "gain": 0.6,
+  "baseHz": 44.0,
+  "rpm": 5280
+ },
+ "engine_start": {
+  "file": "engine_start.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 3.35,
+  "gain": 0.9
+ },
+ "rev_blip_1": {
+  "file": "rev_blip_1.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 1.2,
+  "gain": 0.9
+ },
+ "rev_blip_2": {
+  "file": "rev_blip_2.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 1.15,
+  "gain": 0.9
+ },
+ "rev_blip_3": {
+  "file": "rev_blip_3.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 3.0,
+  "gain": 0.9
+ },
+ "exhaust_pop_1": {
+  "file": "exhaust_pop_1.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 0.315,
+  "gain": 0.8
+ },
+ "exhaust_pop_2": {
+  "file": "exhaust_pop_2.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 0.8009,
+  "gain": 0.75
+ },
+ "land_thud_1": {
+  "file": "land_thud_1.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 0.8671,
+  "gain": 1
+ },
+ "land_thud_2": {
+  "file": "land_thud_2.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 0.9444,
+  "gain": 1
+ },
+ "land_thud_3": {
+  "file": "land_thud_3.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 0.8671,
+  "gain": 1
+ },
+ "crash_1": {
+  "file": "crash_1.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 1.9166,
+  "gain": 1
+ },
+ "crash_2": {
+  "file": "crash_2.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 2.35,
+  "gain": 1
+ },
+ "skid_loop": {
+  "file": "skid_loop.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 2.72,
+  "gain": 0.8
+ },
+ "gravel_roll_loop": {
+  "file": "gravel_roll_loop.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 4.12,
+  "gain": 0.6
+ },
+ "wind_rush_loop": {
+  "file": "wind_rush_loop.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 6.12,
+  "gain": 0.6
+ },
+ "ambience_loop": {
+  "file": "ambience_loop.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 15.12,
+  "gain": 0.35
+ },
+ "crowd_cheer_1": {
+  "file": "crowd_cheer_1.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 5.5,
+  "gain": 0.8
+ },
+ "crowd_cheer_2": {
+  "file": "crowd_cheer_2.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 5.25,
+  "gain": 0.8
+ },
+ "crowd_loop": {
+  "file": "crowd_loop.mp3",
+  "loop": true,
+  "loopStart": 0.12,
+  "loopEnd": 12.12,
+  "gain": 0.4
+ },
+ "ui_click": {
+  "file": "ui_click.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 0.0453,
+  "gain": 0.35
+ },
+ "trick_ding": {
+  "file": "trick_ding.mp3",
+  "loop": false,
+  "loopStart": 0,
+  "loopEnd": 1.7,
+  "gain": 0.3
+ }
+}

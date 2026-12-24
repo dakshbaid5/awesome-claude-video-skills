@@ -1,0 +1,27 @@
+All source recordings from freesound.org, licensed Creative Commons 0 (CC0 1.0).
+Edited, layered and looped for this game.
+
+20108 | "air over mic.wav" | cognito perceptu | CC0 1.0 | https://freesound.org/s/20108/ | used in: wind_rush_loop
+151624 | "Clank Car Crash Collision" | qubodup | CC0 1.0 | https://freesound.org/s/151624/ | used in: crash_2
+187756 | "Wind in a tree in the Mojave Desert (California, USA)" | felix.blume | CC0 1.0 | https://freesound.org/s/187756/ | used in: ambience_loop
+210867 | "Falling In Dirt.wav" | FocusBay | CC0 1.0 | https://freesound.org/s/210867/ | used in: crash_1, crash_2
+221568 | "cheering and clapping crowd 1" | AlaskaRobotics | CC0 1.0 | https://freesound.org/s/221568/ | used in: crowd_cheer_2
+251661 | "Tires on Gravel Road 1" | OBXJohn | CC0 1.0 | https://freesound.org/s/251661/ | used in: gravel_roll_loop
+251662 | "Tires on Gravel Road 2" | OBXJohn | CC0 1.0 | https://freesound.org/s/251662/ | used in: gravel_roll_loop
+346328 | "Bright Tibetan Bell Ding B Note - cleaner" | steaq | CC0 1.0 | https://freesound.org/s/346328/ | used in: trick_ding
+376665 | "CLANGING AND DROPPING METAL IN THE DIRT.wav" | Alex_hears_things | CC0 1.0 | https://freesound.org/s/376665/ | used in: land_thud_1, land_thud_2, land_thud_3
+392008 | "HEAVY BAG DROP DIRT.wav" | burbujafilms | CC0 1.0 | https://freesound.org/s/392008/ | used in: land_thud_1, land_thud_2, land_thud_3, crash_1, crash_2
+397434 | "Crowd Cheer" | FoolBoyMedia | CC0 1.0 | https://freesound.org/s/397434/ | used in: crowd_cheer_1
+437537 | "Braking on gravel (bike)" | prsvl | CC0 1.0 | https://freesound.org/s/437537/ | used in: crash_1, skid_loop
+448086 | "Normal click" | Breviceps | CC0 1.0 | https://freesound.org/s/448086/ | used in: ui_click
+450016 | "motorcycle dirt bike motocross idle stationary revs various on stand nice left nearby right close.wav" | kyles | CC0 1.0 | https://freesound.org/s/450016/ | used in: engine_idle, rev_blip_3
+450028 | "motorcycle dirt bike motocross onboard riding exhaust perspective.wav" | kyles | CC0 1.0 | https://freesound.org/s/450028/ | used in: engine_low, engine_mid, engine_midhigh, engine_high, engine_top, engine_limiter, engine_coast_low, engine_coast_mid, rev_blip_1, rev_blip_2, exhaust_pop_1, exhaust_pop_2
+450034 | "motorcycle dirt bike motocross start idle, rev, stop, kick start, false start, drive off pull away pull up stop.wav" | kyles | CC0 1.0 | https://freesound.org/s/450034/ | used in: engine_start
+454361 | "wind light desert day steady eerie with crickets.flac" | kyles | CC0 1.0 | https://freesound.org/s/454361/ | used in: ambience_loop
+494360 | "Soccer Stadium 10.wav" | Sandermotions | CC0 1.0 | https://freesound.org/s/494360/ | used in: crowd_loop
+504380 | "Boots Gravel Feet Slide  1_8" | Joao_Janz | CC0 1.0 | https://freesound.org/s/504380/ | used in: skid_loop
+504383 | "Boots Gravel Feet Slide  1_5" | Joao_Janz | CC0 1.0 | https://freesound.org/s/504383/ | used in: skid_loop
+504626 | "BODY FALL - V HVY - DIRT" | leonelmail | CC0 1.0 | https://freesound.org/s/504626/ | used in: land_thud_1, land_thud_2, land_thud_3, crash_1, crash_2
+587443 | "Scrap metal dropping / crashing" | SamsterBirdies | CC0 1.0 | https://freesound.org/s/587443/ | used in: crash_1, crash_2
+705363 | "Large backfiring motorbike passes by." | mudflea2 | CC0 1.0 | https://freesound.org/s/705363/ | used in: exhaust_pop_1, exhaust_pop_2
+819656 | "Human jumping down to gravel w/ impact" | DeqstersLab | CC0 1.0 | https://freesound.org/s/819656/ | used in: land_thud_1, land_thud_2, land_thud_3
