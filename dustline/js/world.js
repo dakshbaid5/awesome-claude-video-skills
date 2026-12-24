@@ -221,7 +221,7 @@ export class World {
   async setTime(name) {
     const T = TIMES[name]; this.time = T; this.timeName = name;
     if (!this.skies[name]) { const t = await texture(`${T.sky}.webp`, { dir: 'world/', repeat: false, silent: true }); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; this.skies[name] = t; }
-    const night = name === 'night'; if (night) this.bakeFloods(); U.uNight.value = night ? 1 : 0; U.uFlC.value.setRGB(...T.sun).multiplyScalar(T.sunI); if (this.glow) this.glow.visible = night;
+    const night = name === 'night'; if (night) this.bakeFloods(); U.uNight.value = night ? 1 : 0; U.uFlC.value.setRGB(...T.sun).multiplyScalar(T.sunI); if (this.glow) this.glow.visible = night; if (this.flashes) this.flashes.visible = night;
     const [el, az] = this.field.info.sun[name] || [T.el, T.az], e = el * Math.PI / 180;
     U.uSunDir.value.set(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e)); U.uTOD.value.set(name === 'golden' ? 1 : 0, name === 'golden' ? 0 : 1);
     U.uHaze.value.setRGB(...T.haze); U.uHazeSun.value.setRGB(...T.hazeSun); U.uFog.value = T.fog;
@@ -269,6 +269,15 @@ export class World {
       vertexShader: 'attribute vec4 ip; attribute vec2 ia; varying vec2 v; varying float k, h; void main(){ v = position.xy; h = ip.w; vec3 c = cameraPosition - ip.xyz; float d = length(c); float f = dot(normalize(c.xz), ia); k = mix(smoothstep(-0.05, 0.35, f), 0.18 + 0.82 * smoothstep(-0.5, 0.9, f), h); float r = mix(0.42, 5.5, h) * (1.0 + d * mix(0.004, 0.006, h)); vec4 mv = viewMatrix * vec4(ip.xyz, 1.0); mv.xy += position.xy * r; mv.z += mix(0.3, 1.2, h); gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec2 v; varying float k, h; void main(){ float d = length(v); if (d > 1.0) discard; float a = h < 0.5 ? smoothstep(1.0, 0.45, d) * 22.0 : (pow(1.0 - d, 3.0) * 0.55 + pow(1.0 - d, 14.0) * 1.6); gl_FragColor = vec4(vec3(1.0, 0.90, 0.74) * a * k, 1.0); }' });
     this.glow = new THREE.Mesh(g, m); this.glow.frustumCulled = false; this.glow.renderOrder = 19; this.scene.add(this.glow);
+  }
+
+  /** Phones and cameras going off in the crowd after dark; more of them when it cheers. */
+  buildFlashes(P) {
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('ip', new THREE.InstancedBufferAttribute(new Float32Array(P), 4)); g.instanceCount = P.length / 4;
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uTime: U.uTime, uCheer: U.uCheer },
+      vertexShader: 'attribute vec4 ip; uniform float uTime, uCheer; varying vec2 v; varying float k; void main(){ float t = uTime * 1.6 + ip.w * 31.0, n = floor(t); float r = fract(sin(n * 12.9898 + ip.w * 781.233) * 43758.5453); k = r < 0.010 + 0.14 * min(uCheer, 1.0) ? exp(-fract(t) * 11.0) : 0.0; v = position.xy; if (k < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } vec4 mv = viewMatrix * vec4(ip.xyz, 1.0); float d = length(mv.xyz); mv.xy += position.xy * (0.40 + d * 0.016); mv.z += 0.3; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec2 v; varying float k; void main(){ float d = length(v); if (d > 1.0) discard; float s = pow(max(0.0, 1.0 - abs(v.x)), 5.0) * exp(-abs(v.y) * 30.0) + pow(max(0.0, 1.0 - abs(v.y)), 5.0) * exp(-abs(v.x) * 30.0); gl_FragColor = vec4(vec3(0.86, 0.93, 1.0) * (pow(1.0 - d, 6.0) * 14.0 + s * 3.0 + pow(1.0 - d, 2.0) * 0.12) * k, 1.0); }' });
+    this.flashes = new THREE.Mesh(g, m); this.flashes.frustumCulled = false; this.flashes.renderOrder = 19; this.flashes.visible = U.uNight.value > 0.5; this.scene.add(this.flashes);
   }
 
   /** Long shadows of everything that never moves (ramps, venue, flags), rendered once per time of day. */
@@ -488,6 +497,7 @@ export class World {
         fHead: `${per ? 'varying vec2 vWho;' : ''} uniform sampler2D tNR, tMM; vec3 pbrT(){ return texture2D(tNR, vMapUv).rgb; } mat3 cotan(vec3 N, vec3 p, vec2 uv){ vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, N), f = cross(N, a); vec3 T = e * c.x + f * d.x, B = e * c.y + f * d.y; float i = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-12)); return mat3(T * i, B * i, N); }`,
         fRough: 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
         fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
+    { const P = []; for (const n in sets) if (/^person/.test(n)) for (const q of sets[n]) if (R() < 0.4) P.push(q.x + Math.sin(q.yaw) * 0.32, q.y + (seats.includes(n) ? 1.0 : 1.55), q.z + Math.cos(q.yaw) * 0.32, R()); if (P.length) this.buildFlashes(P); }
     for (const n in sets) {
       const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), size = L[0].boundingSphere.radius;
       const items = sets[n].map((q) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y - 0.01, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, 0)), new THREE.Vector3(q.s, q.s, q.s)), x: q.x, y: q.y, z: q.z, s: 1 }));

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { glb, json, texture, damp, clamp, lerp } from './shared.js';
 import { clone as cloneSkinned } from '../vendor/addons/utils/SkeletonUtils.js';
-import { dusty } from './bike.js';
+import { dusty, paint } from './bike.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -65,7 +65,7 @@ export class Rider {
     else if (/helmet/i.test(n)) set({ roughness: 0.22, metalness: 0 });
     else set({ metalness: 0, roughness: /boot/i.test(n) ? 0.48 : 0.82 });
     if (m.roughnessMap) m.roughness = 1; for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 12;
-    dusty(m, { base: /boot/i.test(n) ? 0.12 : 0.0, key: 'rider' + (this.team ? 'T' : '') + n + col, ao: col, dirt: this.dirt, head: 'uniform vec4 uFP;', color: this.team ? '' : 'if (uFP.w > 0.0 && distance(vWP, uFP.xyz) < uFP.w) discard;' }); m.needsUpdate = true;
+    dusty(m, { base: /boot/i.test(n) ? 0.12 : 0.0, key: 'rider' + (this.team ? 'T' : '') + n + col, ao: col, dirt: this.dirt, tint: this.team || /skin|lens/i.test(n) ? null : paint.kit, head: 'uniform vec4 uFP;', color: this.team ? '' : 'if (uFP.w > 0.0 && distance(vWP, uFP.xyz) < uFP.w) discard;' }); m.needsUpdate = true;
   }
   /** Helmet camera: the head stops drawing but keeps casting its shadow. */
   firstPerson(on) {

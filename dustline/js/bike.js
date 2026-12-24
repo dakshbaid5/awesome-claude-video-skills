@@ -18,14 +18,17 @@ float dustAt(float base){ float n = dn3(vOP * 9.0) * 0.5 + dn3(vOP * 31.0) * 0.3
   float low = smoothstep(1.0, 0.15, vOP.y), up = max(vON.y, 0.0);
   return clamp(smoothstep(0.62, 0.20, n - (low * 0.42 + up * 0.20 + base) * uDust * 1.25 + 0.20 * (1.0 - uDust)), 0.0, 1.0) * min(1.0, uDust * 1.6 + base); }
 `;
+/** Paint schemes: every blue and neon part is un-mixed from the finished textures and repainted, so shading, seams, wear and print edges stay. */
+export const paint = { bike: { uPA: { value: new THREE.Color(0x0a36cf) }, uPB: { value: new THREE.Color(0xd4ff12) } }, kit: { uPA: { value: new THREE.Color(0x0a36cf) }, uPB: { value: new THREE.Color(0xd4ff12) } } };
+const PAINT = `{ vec3 c = diffuseColor.rgb; float ka = clamp((c.b - max(c.r, c.g)) / 0.585, 0.0, 1.6); ka *= smoothstep(0.004, 0.02, ka); float kb = clamp((min(c.r, c.g) - c.b) / 0.652, 0.0, 1.5) * smoothstep(1.02, 1.18, c.g / max(c.r, 1e-4)); c = max(c - ka * vec3(0.003, 0.037, 0.623) - kb * vec3(0.658, 1.0, 0.006), 0.0) + ka * uPA + kb * uPB; diffuseColor.rgb = c; }`;
 /** Add dust, vertex AO and one sun-visibility value for the whole object. */
-export function dusty(mat, { base = 0, key = 'bike', head = '', color = '', offset = [0, 0, 0], ao = true, dirt = dirtU } = {}) {
+export function dusty(mat, { base = 0, key = 'bike', head = '', color = '', offset = [0, 0, 0], ao = true, dirt = dirtU, tint = null } = {}) {
   mat.vertexColors = ao;
   return patch(mat, {
-    baked: 'none', sunVis: true, key: 'dusty' + key, uniforms: { ...dirt, uOff: { value: new THREE.Vector3(...offset) } },
+    baked: 'none', sunVis: true, key: 'dusty' + key + (tint ? 'P' : ''), uniforms: { ...dirt, ...tint, uOff: { value: new THREE.Vector3(...offset) } },
     vHead: 'varying vec3 vOP; varying vec3 vON; uniform vec3 uOff;', vMain: 'vOP = position + uOff; vON = normal;',
-    fHead: DUST_HEAD + head,
-    fMap: `#include <map_fragment>\n${color}\n`,
+    fHead: DUST_HEAD + (tint ? 'uniform vec3 uPA, uPB;' : '') + head,
+    fMap: `#include <map_fragment>\n${tint ? PAINT : ''}\n${color}\n`,
     fRough: `float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\n roughnessFactor *= texture2D(roughnessMap, vRoughnessMapUv).g;\n#endif\n gDust = dustAt(${base.toFixed(2)}); roughnessFactor = mix(roughnessFactor, 0.95, gDust);`,
     fMetal: 'float metalnessFactor = metalness * (1.0 - gDust); diffuseColor.rgb = mix(diffuseColor.rgb, uDustCol * (0.75 + 0.5 * dn3(vOP * 60.0)), gDust * 0.92);',
   });
@@ -62,7 +65,7 @@ export class BikeModel {
       for (const { geo: g, mat } of geo[grp]) {
         const id = grp + mat, wheel = grp.endsWith('wheel');
         const [mk, base] = defs[mat] || defs.blackplastic;
-        const m = mats[id] ||= dusty(mk(), { base: wheel && mat === 'rubber' ? 0.34 : base, offset: PIV[grp], dirt: this.dirt, key: mat === 'plastic' ? 'pl' : 'st' });
+        const m = mats[id] ||= dusty(mk(), { base: wheel && mat === 'rubber' ? 0.34 : base, offset: PIV[grp], dirt: this.dirt, tint: this.team ? null : paint.bike, key: mat === 'plastic' ? 'pl' : 'st' });
         if (!g.userData.home) { g.userData.home = true; g.setAttribute('color', g.attributes.color || g.attributes.color_0); g.translate(-x, -y, -z); }
         const me = new THREE.Mesh(g, m); me.castShadow = me.receiveShadow = true; this.g[grp].add(me);
       }
@@ -71,7 +74,7 @@ export class BikeModel {
     this.grip = { L: new THREE.Vector3(0.292, 1.147, 0.252).sub(new THREE.Vector3(...PIV.steer)), R: new THREE.Vector3(-0.292, 1.147, 0.252).sub(new THREE.Vector3(...PIV.steer)) };
     this.buildFork(); this.buildShock(); this.buildChain(); this.buildSmall();
   }
-  m(o, base = 0, key = 'x') { return dusty(new THREE.MeshStandardMaterial(o), { base, key: 'n' + key, ao: false, dirt: this.dirt }); }
+  m(o, base = 0, key = 'x') { return dusty(new THREE.MeshStandardMaterial(o), { base, key: 'n' + key, ao: false, dirt: this.dirt, tint: this.team ? null : paint.bike }); }
   /** Upside-down fork: anodised outer tubes in the clamps, hard-chromed inner legs that travel with the wheel. */
   buildFork() {
     const ax = this.axis, fw = new THREE.Vector3(0, 0.509, 0.861), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax), OFF = -0.014, X = 0.0925;
