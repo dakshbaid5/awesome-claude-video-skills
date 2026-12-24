@@ -79,7 +79,7 @@ export class Rivals {
   draw(st, dt, cam) {
     this.list.forEach((r, i) => {
       const s = st[i]; if (!s) { r.g.visible = false; return; } const o = V(...s.o), d = o.distanceTo(cam.position); r.d = d; r.vis = d < 420; r.g.visible = r.vis && (r.near = Math.min(d, V(0, 1.25, 0).add(o).distanceTo(cam.position))) > (r.g.visible ? 1.7 : 2.0); if (!r.vis || !r.g.visible) return;
-      const sh = d < 60; if (r.sh !== sh) { r.sh = sh; r.g.traverse((m) => { if (m.isMesh) m.castShadow = sh; }); }
+      const sh = d < 60 && !r.noShadow; if (r.sh !== sh) { r.sh = sh; r.g.traverse((m) => { if (m.isMesh) m.castShadow = sh; }); }
       const q = new THREE.Quaternion(...s.q); r.model.update({ q, origin: o, cF: s.cF, cR: s.cR, steer: s.st, spinF: s.sF, spinR: s.sR, brake: s.r.brake, clutch: s.r.clutch || 0, rpm: s.r.rpm, dust: s.r.dust }, dt); const u = r.model.dirt.uSunVis; u.value = damp(u.value, this.visAt(o), 14, dt);
       if (!r.rider.ok) return; if (s.r.rag) r.rider.ragdoll(Object.fromEntries(Object.entries(s.r.rag).map(([k, v]) => [k, V(...v)]))); else r.rider.update({ ...s.r, bike: r.model, q, origin: o, dt });
     });

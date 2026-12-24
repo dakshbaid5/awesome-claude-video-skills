@@ -23,7 +23,7 @@ Open http://localhost:8000 in a desktop browser with a real graphics card. Chrom
 | Shift | Lock the rear brake |
 | J K L I U O M P | Superman, No-Hander, Can-Can, Heel Clicker, Nac-Nac, Cliffhanger, Lazy Boy, Hart Attack |
 | V | First person or third person (FPP / TPP) |
-| C / N | Next camera in that view / time of day |
+| C / N | Next camera in that view / golden hour, midday or floodlit night |
 | T / F | Replay / photo mode |
 | R / H | Reset / hide the display |
 

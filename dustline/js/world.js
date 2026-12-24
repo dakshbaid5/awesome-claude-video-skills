@@ -241,7 +241,7 @@ export class World {
   floodPlan() {
     if (this.floods) return this.floods; const T = this.field.info.track, N = T.length, f = this.field, L = this.floods = []; const add = (x, z, tx, tz, k = 1) => { const y = f.terrain(x, z); L.push({ x, z, y, h: 10.1, tx, tz, k }); };
     for (let i = 8, s = 1; i < N - 8; i += 27, s = -s) { const a = T[i], b = T[(i + 3) % N], h = Math.atan2(b[0] - a[0], b[1] - a[1]); for (const q of [s, -s]) { const x = a[0] + Math.cos(h) * q * 11.5, z = a[1] - Math.sin(h) * q * 11.5; let ok = true; for (const t of T) if ((t[0] - x) ** 2 + (t[1] - z) ** 2 < 100) { ok = false; break; } if (!ok || (Math.abs(x + 5) < 92 && z > -60 && z < 76)) continue; const m = T[(i + 4) % N]; add(x, z, m[0], m[1]); break; } }
-    for (const [x, z, tx, tz] of [[-74, -46, -45, -10], [80, -46, 50, -10], [-60, 62, -40, 25], [80, 62, 50, 25], [-22, -47.5, -10, -8], [30, -47.5, 24, -8], [2, 66, 0, 24]]) { add(x, z, tx, tz, 0.95); L.at(-1).pad = true; }
+    for (const [x, z, tx, tz] of [[-74, -46, -45, -10], [80, -46, 50, -10], [-60, 62, -40, 25], [80, 62, 50, 25], [-22, -47.5, -10, -8], [30, -47.5, 24, -8], [2, 66, 0, 24], [40, 66, 34, 30], [-32, 66, -24, 30], [84, 8, 50, 12], [-88, 8, -50, 12]]) { add(x, z, tx, tz, 0.72); L.at(-1).pad = true; }
     return L;
   }
   /** Sums every lamp into one map: direction towards the light and its brightness, with hills casting shadows. */
@@ -252,7 +252,7 @@ export class World {
       const i0 = Math.max(0, Math.floor((l.x - R + 512) / C)), i1 = Math.min(N - 1, Math.ceil((l.x + R + 512) / C)), j0 = Math.max(0, Math.floor((l.z - R + 512) / C)), j1 = Math.min(N - 1, Math.ceil((l.z + R + 512) / C));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = (i + 0.5) * C - 512, z = (j + 0.5) * C - 512, dx = x - l.x, dz = z - l.z, r = Math.hypot(dx, dz); if (r > R) continue; const y = f.terrain(x, z) + 0.6, dy = y - hy, d = Math.hypot(dx, dy, dz), c = (dx * ax + dy * ay + dz * az) / (d * al);
-        const cone = 0.12 + 0.88 * Math.min(1, Math.max(0, (c - 0.05) / 0.70)) ** 1.3, e = l.k * cone * (1000 / (d * d + 520)) * (1 - (r / R) ** 4); if (e < 0.004) continue; let v = 1; for (let s = 1; s < 8; s++) { const t = s / 8, g = f.terrain(x - dx * t, z - dz * t) - (y - dy * t); if (g > 0) { v = Math.min(v, Math.max(0, 1 - g * 1.6)); } }
+        const cone = 0.12 + 0.88 * Math.min(1, Math.max(0, (c - 0.05) / 0.70)) ** 1.3, e = l.k * cone * (1000 / (d * d + 520)) * (1 - (r / R) ** 4); if (e < 0.004) continue; let v = 1; for (let s = 1; s < 8; s++) { const t = s / 8, g = f.terrain(x - dx * t, z - dz * t) - (y - dy * t); if (g > 0) { v = Math.min(v, Math.max(l.pad ? 0.30 : 0.12, 1 - g * 0.9)); } }
         const k = e * v, o = (j * N + i) * 4; D[o] -= dx / d * k; D[o + 1] -= dy / d * k; D[o + 2] -= dz / d * k; D[o + 3] += k;
       }
     }

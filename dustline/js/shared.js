@@ -31,7 +31,7 @@ export const TIMES = {
     haze: [0.60, 0.70, 0.86], hazeSun: [0.95, 0.94, 0.92], fog: 0.00016, disc: [0, 0, 0],
   },
   night: { // floodlit: the "sun" becomes whichever lamps light each point, looked up in a baked light map
-    sky: 'sky_golden', el: 33, az: 2.2, sun: [1.0, 0.92, 0.80], sunI: 9.0, dl: 0.4, env: 1.5, skyGain: 0.80, exposure: 1.0,
+    sky: 'sky_golden', el: 33, az: 2.2, sun: [1.0, 0.92, 0.80], sunI: 9.0, dl: 0.4, env: 1.5, skyGain: 0.80, exposure: 1.15,
     haze: [0.020, 0.027, 0.046], hazeSun: [0.030, 0.037, 0.058], fog: 0.00030, disc: [9, 10, 12],
   },
 };
@@ -117,9 +117,9 @@ export function patch(mat, opts = {}) {
     if (opts.fMetal) f = f.replace('#include <metalnessmap_fragment>', opts.fMetal);
     const L = THREE.ShaderChunk.lights_fragment_begin.replace(
       'getDirectionalLightInfo( directionalLight, directLight );',
-      'getDirectionalLightInfo( directionalLight, directLight );\n if (uNight > 0.5) { vec4 F = floodAt(vWP); vec3 md = vec3(-0.49, 0.54, 0.68); directLight.direction = normalize((viewMatrix * vec4(F.xyz + md * 0.03, 0.0)).xyz); directLight.color = uFlC * F.a + uMoon; }\n directLight.color *= gBakedSun;');
+      'getDirectionalLightInfo( directionalLight, directLight );\n if (uNight > 0.5) { vec4 F = floodAt(vWP); vec3 md = vec3(-0.49, 0.54, 0.68); directLight.direction = normalize((viewMatrix * vec4(F.xyz + md * 0.03, 0.0)).xyz); directLight.color = uFlC * length(F.xyz) + uMoon; }\n directLight.color *= gBakedSun;');
     f = f.replace('#include <lights_fragment_begin>', L + (opts.fLight || ''));
-    f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gBakedAO; reflectedLight.indirectSpecular *= gBakedAO; if (uNight > 0.5) reflectedLight.indirectDiffuse += diffuseColor.rgb * gBakedAO * uFlC * vec3(1.0, 0.72, 0.52) * floodAt(vWP).a * 0.022;' + (opts.fAO || ''));
+    f = f.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= gBakedAO; reflectedLight.indirectSpecular *= gBakedAO; if (uNight > 0.5) { vec4 F = floodAt(vWP); reflectedLight.indirectDiffuse += diffuseColor.rgb * gBakedAO * uFlC * (vec3(1.0, 0.72, 0.52) * F.a * 0.036 + max(F.a - length(F.xyz), 0.0) * 0.13); }' + (opts.fAO || ''));
     if (opts.sunVis) f = f.replace('#include <common>', '#include <common>\nuniform float uSunVis;');
     s.fragmentShader = f;
     opts.onShader && opts.onShader(s);

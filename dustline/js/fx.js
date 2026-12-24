@@ -34,7 +34,7 @@ export class FX {
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; scene.add(this.mesh);
     // clods
-    const cg = new THREE.IcosahedronGeometry(1, 0), P = cg.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.7 + 0.5 * Math.abs(Math.sin(P.getX(i) * 12.9 + P.getY(i) * 78.2 + P.getZ(i) * 37.7)); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.75, P.getZ(i) * k); } cg.computeVertexNormals();
+    const cg = new THREE.IcosahedronGeometry(1, 1), P = cg.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.7 + 0.5 * Math.abs(Math.sin(P.getX(i) * 12.9 + P.getY(i) * 78.2 + P.getZ(i) * 37.7)); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.75, P.getZ(i) * k); } cg.computeVertexNormals();
     this.C = 260; this.cl = Array.from({ length: this.C }, () => ({ t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3(), s: 0 })); this.ci = 0;
     this.clods = new THREE.InstancedMesh(cg, patch(new THREE.MeshStandardMaterial({ color: 0x6b3a20, roughness: 1 }), { baked: 'object', key: 'clod' }), this.C); this.clods.frustumCulled = false; this.clods.castShadow = true; scene.add(this.clods);
     this.tracks = [new Track(scene, field, 0.062, 0), new Track(scene, field, 0.078, 1)];
@@ -58,7 +58,7 @@ export class FX {
   update(dt, vis) {
     this.time += dt; this.u.uT.value = this.time; this.u.uSunVis.value = vis; if (this.dirty) { for (const n in this.at) this.at[n].needsUpdate = true; this.dirty = false; }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(); let n = 0;
-    for (const c of this.cl) { if (c.t <= 0) continue; c.t -= dt; c.v.y -= 9.81 * dt; c.p.addScaledVector(c.v, dt); const h = this.f.height(c.p.x, c.p.z, c.p.y + 0.3); if (c.p.y < h + c.s * 0.5) { c.p.y = h + c.s * 0.5; if (c.v.y < -0.6) { c.v.y *= -0.28; c.v.x *= 0.5; c.v.z *= 0.5; c.w.multiplyScalar(0.5); } else { c.v.set(0, 0, 0); c.w.set(0, 0, 0); } } c.r.addScaledVector(c.w, dt); e.set(c.r.x, c.r.y, c.r.z); q.setFromEuler(e); s.setScalar(c.s * clamp(c.t * 4, 0, 1)); this.clods.setMatrixAt(n++, m.compose(c.p, q, s)); }
+    for (const c of this.cl) { if (c.t <= 0) continue; c.t -= dt; c.v.y -= 9.81 * dt; c.p.addScaledVector(c.v, dt); const h = this.f.height(c.p.x, c.p.z, c.p.y + 0.3); if (c.p.y < h + c.s * 0.5) { c.p.y = h + c.s * 0.5; if (c.v.y < -0.6) { c.v.y *= -0.28; c.v.x *= 0.5; c.v.z *= 0.5; c.w.multiplyScalar(0.5); } else { c.v.set(0, 0, 0); c.w.set(0, 0, 0); } } c.r.addScaledVector(c.w, dt); e.set(c.r.x, c.r.y, c.r.z); q.setFromEuler(e); const near = this.eye ? clamp((c.p.distanceTo(this.eye) - 0.7) / 0.9, 0, 1) : 1; s.setScalar(c.s * clamp(c.t * 4, 0, 1) * near); /* nothing pops right in front of the lens */ this.clods.setMatrixAt(n++, m.compose(c.p, q, s)); }
     this.clods.count = n; this.clods.instanceMatrix.needsUpdate = true;
   }
   /** Low dust drifting over the pad on the wind. */
