@@ -1,0 +1,9 @@
+__pycache__/
+thumbs/
+raw_*.jsonl
+ch1.txt
+sh.txt
+cids.txt
+bg*.sh
+round*.txt
+cohort.txt
