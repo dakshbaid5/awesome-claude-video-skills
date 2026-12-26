@@ -40,6 +40,7 @@ export class FX {
     this.tracks = [new Track(scene, field, 0.062, 0), new Track(scene, field, 0.078, 1)];
   }
   puff(x, y, z, vx, vy, vz, life, drag, size, rise, col, gy, dens = 1) {
+    if (this.wet && col[0] > col[2] * 1.15) { const w = this.wet; life *= 1 - 0.6 * w; size *= 1 - 0.45 * w; dens *= 1 - 0.45 * w; vy *= 1 + 0.5 * w; rise = -1.2 * w; col = [0.50, 0.47, 0.45]; } // wet ground throws spray, not dust
     const i = this.i++ % this.N, a = this.a, o = i * 4; a.p.set([x, y, z, this.time], o); a.v.set([vx, vy, vz, Math.random() * 0.999 + Math.round(dens * 100)], o); a.k.set([life, drag, size, rise], o); a.c.set([col[0], col[1], col[2], gy], o); this.dirty = true;
   }
   clod(p, v, s) { const c = this.cl[this.ci++ % this.C]; c.t = 2.2; c.p.copy(p); c.v.copy(v); c.w.set(Math.random() * 20 - 10, Math.random() * 20 - 10, Math.random() * 20 - 10); c.s = s; }
@@ -63,6 +64,7 @@ export class FX {
   }
   /** Low dust drifting over the pad on the wind. */
   ambient(p, dt) {
+    if (this.wet > 0.5) return;
     { // every so often the wind picks up and a wall of dust rolls through
       const R = Math.random, w = this.u.uWind.value, wl = Math.hypot(w.x, w.y) || 1, wx = w.x / wl, wz = w.y / wl; this.gt = (this.gt ?? 8) - dt; if (this.gt < 0) { this.gt = 16 + R() * 18; this.gust = 3.2; this.gp = [p.x + (R() - 0.5) * 30, p.z + (R() - 0.5) * 30]; }
       if (this.gust > 0) { this.gust -= dt; this.ga = (this.ga || 0) + dt * 70; while (this.ga > 1) { this.ga--; const s = (R() - 0.5) * 70, b = 30 + R() * 14, x = this.gp[0] - wx * b - wz * s, z = this.gp[1] - wz * b + wx * s, y = this.f.height(x, z), v = 6 + R() * 5; this.puff(x, y + 0.4, z, wx * v * 1.6, 0.25, wz * v * 1.6, 4 + R() * 3.5, 0.28, 2.4 + R() * 4.2, 0.20, [0.68, 0.49, 0.36], y - 0.5, 0.20 + R() * 0.20); } } }

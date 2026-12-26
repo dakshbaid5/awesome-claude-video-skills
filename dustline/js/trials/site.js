@@ -1,7 +1,7 @@
 // The canyon as a trials venue: digs every course into the terrain, builds the obstacles, gates, stands and lights beside them.
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/addons/utils/BufferGeometryUtils.js';
-import { A, U, patch, texture, rng, clamp, lerp, smooth } from '../shared.js';
+import { A, U, TIMES, patch, texture, rng, clamp, lerp, smooth } from '../shared.js';
 import { World } from '../world.js';
 import { Field } from '../field.js';
 
@@ -60,7 +60,7 @@ export class TrialsWorld extends World {
   constructor(r, s, f, t, courses) { super(r, s, f, t); this.courses = courses; this.flags = {}; this.glows = []; }
   scrub() { const o = super.scrub(); for (const n in o) o[n] = o[n].filter((p) => !this.courses.some((c) => { const [s, q] = c.local(p[0], p[2]); return s > c.s0 - 10 && s < c.end + 34 && q > -25 && q < 7; })); return o; }
   floodPlan() {
-    if (this.floods) return this.floods; const L = this.floods = []; for (const c of this.courses) if (c.time === 'night') for (let s = c.s0 + 12, i = 0; s < c.end + 22; s += 15, i++) { const p = c.world(s, 8.6), t = c.world(s + 1.5, -0.6); L.push({ x: p[0], z: p[2], y: this.field.terrain(p[0], p[2]), h: 10.1, tx: t[0], tz: t[2], k: 0.55, c }); if (i % 2) { const a = c.world(s + 7, -25), b = c.world(s + 5, 2); L.push({ x: a[0], z: a[2], y: this.field.terrain(a[0], a[2]), h: 11, tx: b[0], tz: b[2], k: 0.42, c, front: true }); } }
+    if (this.floods) return this.floods; const L = this.floods = []; for (const c of this.courses) if (TIMES[c.time].base === 'night') for (let s = c.s0 + 12, i = 0; s < c.end + 22; s += 15, i++) { const p = c.world(s, 8.6), t = c.world(s + 1.5, -0.6); L.push({ x: p[0], z: p[2], y: this.field.terrain(p[0], p[2]), h: 10.1, tx: t[0], tz: t[2], k: 0.55, c }); if (i % 2) { const a = c.world(s + 7, -25), b = c.world(s + 5, 2); L.push({ x: a[0], z: a[2], y: this.field.terrain(a[0], a[2]), h: 11, tx: b[0], tz: b[2], k: 0.42, c, front: true }); } }
     return L;
   }
   /** Long shadows of everything built, for the course being ridden. */

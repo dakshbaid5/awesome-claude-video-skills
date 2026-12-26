@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as PP from '../vendor/postprocessing.js';
 import { N8AOPostPass } from '../vendor/N8AO.js';
+import { U } from './shared.js';
 
 class MotionBlur extends PP.Effect {
   constructor(cam) {
@@ -20,9 +21,12 @@ class MotionBlur extends PP.Effect {
 }
 class Grade extends PP.Effect {
   constructor(tier) {
-    super('Grade', `uniform float uTimeG, uSlow, uFlash, uExp, uWarm, uAsp; uniform vec3 uSunP, uShaft; uniform vec4 uHeat;
+    super('Grade', `uniform float uDrops, uDT, uTimeG, uSlow, uFlash, uExp, uWarm, uAsp; uniform vec3 uSunP, uShaft; uniform vec4 uHeat;
       // hot air over the ground bends distant things a little; only far pixels near the horizon move
-      void mainUv(inout vec2 uv){ if (uHeat.x <= 0.0) return; float band = exp(-abs(uv.y - uHeat.y) * 13.0); if (band < 0.05) return; float z = readDepth(uv), dist = uHeat.w / max(1.0 - z, 1e-6); float k = band * smoothstep(45.0, 220.0, dist); if (k < 0.01) return;
+      vec2 h22(vec2 p){ vec3 a = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yzx + 33.33); return fract((a.xx + a.yz) * a.zy); }
+      void mainUv(inout vec2 uv){ if (uDrops > 0.0) { // a few drops on the lens, each bending the picture like a small ball
+          for (int k = 0; k < 2; k++) { float s = k == 0 ? 7.0 : 13.0; vec2 p = uv * vec2(uAsp, 1.0) * s, c = floor(p), r = h22(c + float(k) * 41.0); float T = uDT * (0.10 + 0.08 * r.x) + r.y * 7.0, n = floor(T), f = fract(T); r = h22(c + n * 17.0 + float(k) * 41.0); if (r.x > uDrops * 0.20) continue; vec2 o = p - c - 0.5 - (h22(c + n * 3.0 + 9.0) - 0.5) * 0.5; float R = (0.09 + 0.12 * r.y) * smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.55, f), l = length(o * vec2(1.0, 0.88)); if (l < R) { float z = l / R; uv -= o / s * (1.6 * z * z) * smoothstep(1.0, 0.8, z) / vec2(uAsp, 1.0); } } }
+        if (uHeat.x <= 0.0) return; float band = exp(-abs(uv.y - uHeat.y) * 13.0); if (band < 0.05) return; float z = readDepth(uv), dist = uHeat.w / max(1.0 - z, 1e-6); float k = band * smoothstep(45.0, 220.0, dist); if (k < 0.01) return;
         float t = uHeat.z; vec2 o = vec2(sin(uv.y * 310.0 - t * 5.1 + sin(uv.x * 37.0 + t)) + 0.6 * sin(uv.y * 523.0 - t * 8.3 + uv.x * 61.0), 0.7 * sin(uv.y * 190.0 - t * 6.7 + uv.x * 83.0)) * uHeat.x * k; vec2 q = uv + o; if (uHeat.w / max(1.0 - readDepth(q), 1e-6) > 45.0) uv = q; }
       float hh(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       vec3 RRT(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537, b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
@@ -41,14 +45,16 @@ class Grade extends PP.Effect {
         c = aces(c * 1.55); float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(g), c, 1.10 - uSlow * 0.22);
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.22); c += vec3(0.012, 0.004, -0.010) * uWarm * smoothstep(0.25, 0.9, g) + vec3(-0.006, 0.001, 0.010) * smoothstep(0.38, 0.0, g);
         c += (n - 0.5) * 0.011 * (1.0 - g * 0.6); c = mix(c, vec3(1.0), uFlash); outputColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
-      { attributes: PP.EffectAttribute.DEPTH, defines: new Map([['SHAFTS', tier.fine ? '20' : tier.blur ? '10' : '0']]), uniforms: new Map([['uTimeG', new THREE.Uniform(0)], ['uSlow', new THREE.Uniform(0)], ['uFlash', new THREE.Uniform(0)], ['uExp', new THREE.Uniform(1)], ['uWarm', new THREE.Uniform(1)], ['uAsp', new THREE.Uniform(1.78)], ['uSunP', new THREE.Uniform(new THREE.Vector3())], ['uShaft', new THREE.Uniform(new THREE.Vector3())], ['uHeat', new THREE.Uniform(new THREE.Vector4())]]) });
+      { attributes: PP.EffectAttribute.DEPTH, defines: new Map([['SHAFTS', tier.fine ? '20' : tier.blur ? '10' : '0']]), uniforms: new Map([['uDrops', new THREE.Uniform(0)], ['uDT', new THREE.Uniform(0)], ['uTimeG', new THREE.Uniform(0)], ['uSlow', new THREE.Uniform(0)], ['uFlash', new THREE.Uniform(0)], ['uExp', new THREE.Uniform(1)], ['uWarm', new THREE.Uniform(1)], ['uAsp', new THREE.Uniform(1.78)], ['uSunP', new THREE.Uniform(new THREE.Vector3())], ['uShaft', new THREE.Uniform(new THREE.Vector3())], ['uHeat', new THREE.Uniform(new THREE.Vector4())]]) });
   }
 }
 export class Post {
-  constructor(r, scene, cam, tier) {
+  constructor(r, scene, cam, tier, x) {
     this.r = r; this.tier = tier; this.cam = cam; const C = this.c = new PP.EffectComposer(r, { frameBufferType: THREE.HalfFloatType, multisampling: tier.msaa });
     C.addPass(new PP.RenderPass(scene, cam));
+    if (x && tier.blur) { this.wet = new x.WetReflect(tier.fine ? 30 : 16); this.wetPass = new PP.EffectPass(cam, this.wet); C.addPass(this.wetPass); U.uMirror.value = 1; }
     if (tier.ao) { const s = r.getDrawingBufferSize(new THREE.Vector2()); const a = this.ao = new N8AOPostPass(scene, cam, s.x, s.y); Object.assign(a.configuration, { aoRadius: 0.7, distanceFalloff: 0.6, intensity: 2.2, gammaCorrection: false, halfRes: tier.tex !== '4k', depthAwareUpsampling: true }); a.configuration.color = new THREE.Color(0.06, 0.03, 0.02); a.setQualityMode(tier.tex === '4k' ? 'High' : 'Medium'); C.addPass(a); }
+    if (x && tier.fine) C.addPass(this.air = new x.AirPass(tier.tex === '4k' ? 28 : 18));
     this.dof = new PP.DepthOfFieldEffect(cam, { focusDistance: 5, focusRange: 3, bokehScale: 3.2, resolutionScale: 0.6 }); this.dofPass = new PP.EffectPass(cam, this.dof); this.dofPass.enabled = false; C.addPass(this.dofPass);
     this.mb = new MotionBlur(cam); this.mbPass = new PP.EffectPass(cam, this.mb); this.mbPass.enabled = tier.blur; C.addPass(this.mbPass);
     this.bloom = new PP.BloomEffect({ intensity: 0.42, luminanceThreshold: 2.6, luminanceSmoothing: 1.6, mipmapBlur: true, radius: 0.72 }); this.grade = new Grade(tier);
@@ -57,6 +63,6 @@ export class Post {
   }
   size(w, h) { this.c.setSize(w, h); }
   focus(d, range, bokeh) { this.dofPass.enabled = bokeh > 0; if (bokeh > 0) { this.dof.cocMaterial.focusDistance = d; this.dof.cocMaterial.focusRange = range; this.dof.bokehScale = bokeh; } }
-  render(dt, keep, o) { const g = this.grade.uniforms; g.get('uTimeG').value = (g.get('uTimeG').value + 0.137) % 1; g.get('uSlow').value = o.slow; g.get('uFlash').value = o.flash; g.get('uExp').value = o.exposure; g.get('uAsp').value = this.cam.aspect; { const s = o.sun.clone().multiplyScalar(5000).add(this.cam.position).project(this.cam), f = this.cam.getWorldDirection(new THREE.Vector3()).dot(o.sun); const e = Math.max(Math.abs(s.x), Math.abs(s.y)); g.get('uSunP').value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5, f > 0.05 ? Math.max(0, Math.min(1, (1.5 - e) / 0.5)) : 0); g.get('uShaft').value.fromArray(o.shaft); g.get('uWarm').value = o.warm; } { const f = this.cam.getWorldDirection(new THREE.Vector3()), l = Math.hypot(f.x, f.z) || 1, h = new THREE.Vector3(f.x / l * 1000, -14, f.z / l * 1000).add(this.cam.position).project(this.cam), on = o.heat && this.tier.blur && l > 0.5; this.ht = ((this.ht || 0) + dt) % 600; g.get('uHeat').value.set(on ? o.heat : 0, h.y * 0.5 + 0.5, this.ht, this.cam.near); } this.mb.frame(dt, keep, o.blur); this.c.render(dt); }
+  render(dt, keep, o) { const g = this.grade.uniforms; if (this.wet) { this.wetPass.enabled = U.uWet.value > 0; if (this.wetPass.enabled) this.wet.frame(this.cam); } g.get('uDrops').value = this.tier.blur ? o.drops || 0 : 0; g.get('uDT').value = U.uTime.value % 500; g.get('uTimeG').value = (g.get('uTimeG').value + 0.137) % 1; g.get('uSlow').value = o.slow; g.get('uFlash').value = o.flash; g.get('uExp').value = o.exposure; g.get('uAsp').value = this.cam.aspect; { const s = o.sun.clone().multiplyScalar(5000).add(this.cam.position).project(this.cam), f = this.cam.getWorldDirection(new THREE.Vector3()).dot(o.sun); const e = Math.max(Math.abs(s.x), Math.abs(s.y)); g.get('uSunP').value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5, f > 0.05 ? Math.max(0, Math.min(1, (1.5 - e) / 0.5)) : 0); g.get('uShaft').value.fromArray(o.shaft); g.get('uWarm').value = o.warm; } { const f = this.cam.getWorldDirection(new THREE.Vector3()), l = Math.hypot(f.x, f.z) || 1, h = new THREE.Vector3(f.x / l * 1000, -14, f.z / l * 1000).add(this.cam.position).project(this.cam), on = o.heat && this.tier.blur && l > 0.5; this.ht = ((this.ht || 0) + dt) % 600; g.get('uHeat').value.set(on ? o.heat : 0, h.y * 0.5 + 0.5, this.ht, this.cam.near); } this.mb.frame(dt, keep, o.blur); this.c.render(dt); }
   dispose() { this.c.dispose(); }
 }

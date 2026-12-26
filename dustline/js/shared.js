@@ -22,19 +22,34 @@ export const TIERS = {
 
 const vs0 = new THREE.DepthTexture(1, 1); vs0.compareFunction = THREE.LessEqualCompare;
 export const TIMES = {
-  golden: {
+  golden: { base: 'golden', sunU: 0.59985, ground: [0.34, 0.17, 0.085], fx: [0.30, 0.26, 0.26], shaft: [1.5, 1.05, 0.62], warm: 1, heat: 0.0003, air: { den: 0.0030, top: 9, far: 90, sun: [2.6, 1.8, 1.05], amb: [0.22, 0.20, 0.20] },
     sky: 'sky_golden', el: 14, sun: [1.0, 0.75, 0.48], sunI: 10.5, env: 0.92, skyGain: 0.80, exposure: 0.80,
     haze: [0.60, 0.62, 0.66], hazeSun: [1.9, 1.32, 0.74], fog: 0.00026, disc: [60, 44, 26],
   },
-  noon: {
+  noon: { base: 'noon', sunU: 0.595, ground: [0.62, 0.36, 0.22], fx: [0.42, 0.42, 0.46], shaft: [0.5, 0.48, 0.44], warm: 0.3, heat: 0.0006,
     sky: 'sky_noon', el: 47.9, sun: [1.0, 0.95, 0.87], sunI: 8.6, env: 0.95, skyGain: 1.0, exposure: 0.60,
     haze: [0.60, 0.70, 0.86], hazeSun: [0.95, 0.94, 0.92], fog: 0.00016, disc: [0, 0, 0],
   },
-  night: { // floodlit: the "sun" becomes whichever lamps light each point, looked up in a baked light map
+  // First light: pink sky, the canyon floor still full of mist
+  dawn: { base: 'golden', sunU: 0.6047, ground: [0.30, 0.17, 0.13], fx: [0.34, 0.27, 0.32], shaft: [1.5, 0.95, 0.75], warm: 0.6, heat: 0, air: { den: 0.030, top: 2.6, far: 130, sun: [2.1, 1.25, 0.90], amb: [0.30, 0.24, 0.32] },
+    sky: 'sky_dawn', sun: [1.0, 0.66, 0.48], sunI: 7.6, env: 1.0, skyGain: 0.36, sat: 1.35, exposure: 0.92, haze: [0.42, 0.33, 0.44], hazeSun: [1.5, 0.85, 0.58], fog: 0.0010, disc: [34, 20, 12] },
+  // sun low under purple cloud
+  dusk: { base: 'golden', sunU: 0.6083, ground: [0.26, 0.12, 0.09], fx: [0.25, 0.20, 0.30], shaft: [2.0, 1.05, 0.45], warm: 0.8, heat: 0, air: { den: 0.0080, top: 7, far: 110, sun: [2.5, 1.10, 0.42], amb: [0.13, 0.10, 0.19] },
+    sky: 'sky_dusk', sun: [1.0, 0.52, 0.24], sunI: 9.0, env: 0.80, skyGain: 0.21, sat: 1.5, exposure: 0.95, haze: [0.20, 0.13, 0.27], hazeSun: [1.5, 0.58, 0.20], fog: 0.00050, disc: [0, 0, 0] },
+  // the sun is back out and everything is still wet
+  clearing: { base: 'golden', sunU: 0.59985, ground: [0.24, 0.13, 0.08], fx: [0.28, 0.27, 0.30], shaft: [1.9, 1.35, 0.82], warm: 0.8, heat: 0, wet: 0.85, air: { den: 0.0085, top: 5, far: 110, sun: [2.7, 1.9, 1.15], amb: [0.20, 0.21, 0.25] },
+    sky: 'sky_golden', sun: [1.0, 0.76, 0.50], sunI: 11.0, env: 0.95, skyGain: 0.80, exposure: 0.82, haze: [0.60, 0.63, 0.70], hazeSun: [2.2, 1.55, 0.88], fog: 0.00042, disc: [60, 44, 26] },
+  rain: { base: 'noon', sunU: 0.2531, ground: [0.16, 0.10, 0.08], fx: [0.30, 0.32, 0.36], shaft: [0, 0, 0], warm: 0, heat: 0, wet: 1, rain: 0.8, rainC: [0.80, 0.86, 0.95], air: { den: 0.0090, top: 14, far: 120, sun: [0.05, 0.06, 0.07], amb: [0.30, 0.34, 0.39] },
+    sky: 'sky_storm', sun: [0.86, 0.93, 1.0], sunI: 2.0, env: 1.7, skyGain: 1.0, exposure: 1.05, haze: [0.32, 0.36, 0.42], hazeSun: [0.36, 0.40, 0.46], fog: 0.0013, disc: [0, 0, 0] },
+  storm: { base: 'noon', sunU: 0.2531, ground: [0.09, 0.06, 0.055], fx: [0.17, 0.19, 0.24], shaft: [0, 0, 0], warm: 0, heat: 0, wet: 1, rain: 1, storm: true, rainC: [0.52, 0.60, 0.74], air: { den: 0.0100, top: 14, far: 120, sun: [0.02, 0.03, 0.04], amb: [0.075, 0.095, 0.135] },
+    sky: 'sky_storm', sun: [0.75, 0.86, 1.0], sunI: 1.5, env: 1.6, skyGain: 0.50, exposure: 1.25, haze: [0.085, 0.105, 0.15], hazeSun: [0.10, 0.12, 0.17], fog: 0.0012, disc: [0, 0, 0] },
+  night: { base: 'night', sunU: 0.59985, ground: [0.050, 0.030, 0.018], fx: [0.05, 0.05, 0.07], shaft: [0, 0, 0], warm: 0.3, heat: 0.0003, air: { den: 0.0050, top: 9, far: 80, sun: [0, 0, 0], amb: [0.010, 0.014, 0.026] }, // floodlit: the "sun" becomes whichever lamps light each point, looked up in a baked light map
     sky: 'sky_golden', el: 33, az: 2.2, sun: [1.0, 0.92, 0.80], sunI: 9.0, dl: 0.4, env: 1.5, skyGain: 0.80, exposure: 1.15,
     haze: [0.020, 0.027, 0.046], hazeSun: [0.030, 0.037, 0.058], fog: 0.00030, disc: [9, 10, 12],
   },
 };
+
+TIMES.nightrain = { ...TIMES.night, heat: 0, wet: 1, rain: 0.9, rainC: [0.05, 0.06, 0.09], fog: 0.0005, air: { den: 0.0110, top: 9, far: 90, sun: [0, 0, 0], amb: [0.006, 0.009, 0.018] } };
 
 // Wider, denser shadow filter than the stock five taps.
 { const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('shadow = (\n\t\t\t\t\ttexture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( 0, 5'), b = C.shadowmap_pars_fragment.indexOf(') * 0.2;', a);
@@ -42,7 +57,7 @@ export const TIMES = {
 
 // Uniforms shared by reference between every patched material.
 export const U = {
-  uTime: { value: 0 },
+  uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uMirror: { value: 0 }, // wetness, rainfall, whether a reflection pass reads alpha
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uHaze: { value: new THREE.Color() },
   uHazeSun: { value: new THREE.Color() },
@@ -60,7 +75,11 @@ export const U = {
 const COMMON = /* glsl */`
 uniform vec3 uSunDir, uHaze, uHazeSun; uniform float uFog, uTime;
 uniform sampler2D uMaps, uAO; uniform vec2 uTOD; uniform vec3 uFocus;
-varying vec3 vWP;
+varying vec3 vWP; uniform float uWet, uRain, uMirror; float gMirror = 0.0;
+float wh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }
+// rings spreading where drops land
+vec2 ripple(vec2 p, float t){ vec2 g = vec2(0.0); for (int k = 0; k < 2; k++) { vec2 q = p * (k == 0 ? 3.1 : 4.7) + float(k) * 7.3, c = floor(q); float h = wh(c), a = fract(t * (1.1 + h * 0.5) + h * 9.0); vec2 d = fract(q) - 0.5 - (vec2(wh(c + 3.7), wh(c + 9.1)) - 0.5) * 0.4; float r = length(d), w = sin((r - a * 0.5) * 46.0) * smoothstep(0.07, 0.0, abs(r - a * 0.5)) * (1.0 - a); g += d / max(r, 1e-3) * w; } return g; }
 uniform float uNight; uniform sampler2D uFlood; uniform vec3 uFlC, uMoon;
 vec4 floodAt(vec3 wp){ vec2 u = wp.xz / 1024.0 + 0.5; if (uNight < 0.5 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return vec4(0.0); return texture2D(uFlood, u); }
 float gBakedSun = 1.0; float gBakedAO = 1.0;
@@ -107,12 +126,13 @@ export function patch(mat, opts = {}) {
     let f = s.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + COMMON + (opts.fHead || ''))
       .replace('#include <fog_fragment>', '')
-      .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = aerial(gl_FragColor.rgb, vWP);\n#include <tonemapping_fragment>');
+      .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = aerial(gl_FragColor.rgb, vWP);\n#ifdef OPAQUE\n gl_FragColor.a = 1.0 - gMirror * uMirror;\n#endif\n#include <tonemapping_fragment>');
     const baked = opts.baked || 'object';
     const pre = baked === 'none' ? (opts.sunVis ? 'gBakedSun = uSunVis;' : '')
       : `bakedLight(vWP, ${baked === 'ground' ? 'vec2(0.0)' : `uSunDir.xz * ${(opts.bakedOffset || 0).toFixed(2)}`});`;
     f = f.replace('#include <map_fragment>', pre + '\n' + (opts.fMap || '#include <map_fragment>'));
-    if (opts.fNormal) f = f.replace('#include <normal_fragment_maps>', opts.fNormal);
+    f = f.replace('#include <normal_fragment_maps>', (opts.fNormal || '#include <normal_fragment_maps>') + '\n' + (opts.fWet || `if (uWet > 0.0) { float up = (vec4(normal, 0.0) * viewMatrix).y, fl = smoothstep(0.25, 0.9, up); float w = uWet * (0.30 + 0.70 * fl), pool = uWet * smoothstep(0.93, 0.99, up) * smoothstep(0.35, 0.62, wn(vWP.xz * 1.3) * 0.6 + wn(vWP.xz * 4.1) * 0.4);
+      diffuseColor.rgb *= 1.0 - 0.34 * w * (1.0 - metalnessFactor); roughnessFactor = max(0.05, mix(roughnessFactor * (1.0 - 0.45 * w), 0.07, pool * 0.85)); normal = normalize(mix(normal, normalize(nonPerturbedNormal), pool * 0.8)); gMirror = pool * 0.7 * step(vWP.y, cameraPosition.y); }`));
     if (opts.fRough) f = f.replace('#include <roughnessmap_fragment>', opts.fRough);
     if (opts.fMetal) f = f.replace('#include <metalnessmap_fragment>', opts.fMetal);
     const L = THREE.ShaderChunk.lights_fragment_begin.replace(

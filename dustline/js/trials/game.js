@@ -14,6 +14,8 @@ import { Course } from './build.js';
 import { Sim, H, stance } from './phys.js';
 import { TrialsWorld, Movers, carve, LOOP } from './site.js';
 import { Fire } from './fire.js';
+import { Weather } from './weather.js';
+import { WetReflect, AirPass } from './air.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const store = { get(k, d) { try { const v = localStorage.getItem('dustline.trials.' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('dustline.trials.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -27,7 +29,7 @@ const canvas = $('#view'); let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); } catch (e) { fail('This game needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration switched on.'); throw e; }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(36, 1, 0.1, 9000), audio = new Audio(); audio.vol = opts.volume;
-let world, field, model, rider, rag, fx, post, fire, ghost = null, runs = {}, scaleDyn = 1;
+let world, field, model, rider, rag, fx, post, fire, weather, ghost = null, runs = {}, scaleDyn = 1;
 const maxDpr = () => Math.min(devicePixelRatio || 1, Number(Q.get('dpr')) || tier.dpr);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(maxDpr() * scaleDyn); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); post && post.size(w, h); }
 function fail(m) { $('#load').classList.add('err'); $('#loadmsg').textContent = m; }
@@ -78,7 +80,7 @@ function padMenu(dt) {
 // ------------------------------------------------------------------ runs
 async function setCourse(c, quiet) {
   if (course === c) return; const was = course; course = c; store.set('last', c.id); for (const k in world.groups) world.groups[k].visible = k === c.id; if (movers) movers.dispose(); sim = new Sim(c); movers = new Movers(world, c); world.setCourse(c); movers.bind(sim); fx.clear(); if (fire) fire.clear();
-  if (!was || was.time !== c.time) { await world.setTime(c.time); fx.light(world.time, c.time === 'night' ? [0.05, 0.05, 0.07] : c.time === 'golden' ? [0.30, 0.26, 0.26] : [0.42, 0.42, 0.46]); } else world.bakeStatic(); if (course !== c) return;
+  if (!was || was.time !== c.time) { await world.setTime(c.time); fx.light(world.time, world.time.fx); fx.wet = world.time.wet || 0; weather.set(world.time); } else world.bakeStatic(); if (course !== c) return;
   place(0); flags(); void quiet;
 }
 function flags() { world.flagState(course, run.cp); $$('#cps i').forEach((e, i) => e.classList.toggle('on', i < run.cp)); }
@@ -141,7 +143,7 @@ function riderState(dt) {
   const b = sim.bike, idle = state === 'menu' || (!run.live && !run.count && !run.done); setStance(TRICKS.trials, b.lean, b.cr); gload = damp(gload, b.ground() ? clamp((b.F.c + b.R.c) / 0.195, 0.4, 3) : 0.35, 20, dt);
   return { speed: Math.abs(b.speed()), thr: b.thr, brake: inp.brk, clutch: Math.abs(b.speed()) < 1.4 ? 1 : 0, lean: 0, air: !b.ground() && b.air > 0.1, trick: idle ? null : 'trials', amt: idle ? 0 : 1, preload: false, steer: 0, roll: 0, gload, rough: false, rpm: b.rpm, dust, poseLock: idle ? 'idle' : null, look: b.ground() ? 0 : 0.08 };
 }
-function visAt(p) { if (course.time === 'night') return 1; const t = U.uAO.value.image, N = t.width, i = clamp(Math.round((p.x / 1024 + 0.5) * N), 0, N - 1), j = clamp(Math.round((p.z / 1024 + 0.5) * N), 0, N - 1), o = (j * N + i) * 4; return (course.time === 'golden' ? t.data[o + 1] : t.data[o + 2]) / 255; }
+function visAt(p) { if (world.time.base === 'night') return 1; const t = U.uAO.value.image, N = t.width, i = clamp(Math.round((p.x / 1024 + 0.5) * N), 0, N - 1), j = clamp(Math.round((p.z / 1024 + 0.5) * N), 0, N - 1), o = (j * N + i) * 4; return (world.time.base === 'golden' ? t.data[o + 1] : t.data[o + 2]) / 255; }
 function present(s, r, dt) {
   model.update({ q: s.q, origin: s.origin, cF: s.cF, cR: s.cR, steer: s.st || 0, spinF: s.sF, spinR: s.sR, brake: r.brake, clutch: r.clutch || 0, rpm: r.rpm, dust: r.dust }, dt); dirtU.uSunVis.value = damp(dirtU.uSunVis.value, visAt(s.origin), 14, dt);
   if (rider.ok) { if (r.rag) rider.ragdoll(r.rag); else rider.update({ ...r, bike: model, q: s.q, origin: s.origin, dt }); }
@@ -173,7 +175,7 @@ function camera(dt, s, body) {
     for (const l of course.loops) { const w = smooth(l.R + 13, l.R + 4, Math.abs(bs - l.x)); d = lerp(d, l.R * 2 + 9.5, w); fy = lerp(fy, l.y + l.R + 0.2, w * 0.72); fs = lerp(fs, l.x, w * 0.6); }
     if (crashT) d = Math.min(d, 9.5); if (run.done) d = lerp(d, 7.5, smooth(0, 2, run.done)); d *= zoom; const k = C.cut ? 1e3 : 1; C.s = damp(C.s, fs, 7 * k, dt); if (Math.abs(C.s - fs) > 5) C.s = fs + Math.sign(C.s - fs) * 5; C.y = damp(C.y, fy, 5 * k, dt); C.y = clamp(C.y, fy - 2.4, fy + 2.4); C.q = damp(C.q, bq * 0.5, 4 * k, dt); C.d = damp(C.d, d, 1.8 * k, dt);
     const yaw = 0.20 + 0.13 * Math.sin(C.s * 0.021 + 1) + (run.done ? smooth(0, 3, run.done) * 0.5 : 0); C.yaw = damp(C.yaw, yaw, 1.5 * k, dt);
-    pos = W(C.s - Math.sin(C.yaw) * C.d, C.q - Math.cos(C.yaw) * C.d, C.y + 0.75 + C.d * 0.085); at = W(C.s + 0.2, C.q, C.y + 0.35); if (run.done && cam.aspect > 1.1) { const o = smooth(0.8, 3, run.done) * 2.1; at.sub(W(o, 0, 0).sub(W(0, 0, 0))); pos.sub(W(o, 0, 0).sub(W(0, 0, 0))); }
+    pos = W(C.s - Math.sin(C.yaw) * C.d, C.q - Math.cos(C.yaw) * C.d, C.y + 0.30 + C.d * 0.050); at = W(C.s + 0.2, C.q, C.y + 0.78); if (run.done && cam.aspect > 1.1) { const o = smooth(0.8, 3, run.done) * 2.1; at.sub(W(o, 0, 0).sub(W(0, 0, 0))); pos.sub(W(o, 0, 0).sub(W(0, 0, 0))); }
     if (C.intro > 0) { C.intro = Math.max(0, C.intro - dt / 2.4); const w = smooth(0, 1, C.intro); pos.lerp(W(4.6, -3.6, 0.9), w); at.lerp(W(0.3, 0, 0.95), w); }
     if (run.done > 0 || crashT) { const f = tier.fine; post.focus(pos.distanceTo(at), 3.4, f ? 1.2 : 0); } else post.focus(12, 5, 0);
   }
@@ -185,7 +187,8 @@ function camera(dt, s, body) {
 let last = 0, fps = 60, tuneT = 0, fpsT = 0, hudT = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; if (dt <= 0 || state === 'boot' || document.hidden) return; tick(dt, true);
-  fps = lerp(fps, 1 / dt, 0.05); tuneT += dt; if ((fpsT += dt) > 0.5) { fpsT = 0; $('#fps').textContent = opts.fps ? `${Math.round(fps)} fps, ${canvas.width}×${canvas.height}` : ''; } if (tuneT > 1.5 && state !== 'pause' && !Q.has('dpr')) { tuneT = 0; const o = scaleDyn; if (fps < 47) scaleDyn = Math.max(0.5, scaleDyn - 0.1); else if (fps > 58.5 && scaleDyn < 1) scaleDyn = Math.min(1, scaleDyn + 0.05); if (o !== scaleDyn) resize(); }
+  fps = lerp(fps, 1 / dt, 0.05); tuneT += dt; if ((fpsT += dt) > 0.5) { fpsT = 0; $('#fps').textContent = opts.fps ? `${Math.round(fps)} fps, ${canvas.width}×${canvas.height}` : ''; } if (tuneT > 1.5 && state !== 'pause' && !Q.has('dpr')) { tuneT = 0; const o = scaleDyn; if (fps < 47) { if (scaleDyn > 0.75) scaleDyn -= 0.1; else if (post.air && !post.air.off) post.air.off = true; else if (post.ao && post.ao.enabled) post.ao.enabled = false; else scaleDyn = Math.max(0.5, scaleDyn - 0.1); } // shed the costly effects before the picture goes soft
+    else if (fps > 58.5 && scaleDyn < 1) scaleDyn = Math.min(1, scaleDyn + 0.05); if (o !== scaleDyn) resize(); }
 }
 function tick(dt, draw) {
   slowT = Math.max(0, slowT - dt); slow = damp(slow, slowT > 0 ? 0.35 : 1, 8, dt); const paused = state === 'pause', g = paused ? 0 : dt * slow; time += dt; if (state !== 'play') padMenu(dt); if (state === 'play') readInput(); else Object.assign(inp, { thr: 0, brk: 0, lean: 0, hop: false });
@@ -200,10 +203,10 @@ function tick(dt, draw) {
   dust = clamp(dust + g * 0.0009 * (b.R.on ? 1 : 0), 0, 0.8); if (!paused) { present(s, r, Math.max(g, 1e-4)); drawGhost(Math.max(g, 1e-4)); }
   if (!crashT && !paused) { const v = vel3(b.vx || 0, b.vy || 0).toArray(), f = V(0, 0, 1).applyQuaternion(s.q).toArray(), pt = (w, z) => (w.p ? wp(w.p, S.q) : V(0, 0, z).applyQuaternion(s.q).add(s.origin).toArray()); const R = pt(b.R, -0.74), F = pt(b.F, 0.74), surf = b.R.on ? b.R.surf : 1; fx.ride({ rp: R, fp: F, rOn: b.R.on ? 1 : 0, fOn: b.F.on ? 1 : 0, slip: b.slip, lat: 0, surf, speed: Math.abs(b.speed()), v, f }, g); fx.tracks[0].add(F, b.F.on && b.F.surf < 2, 0.7); fx.tracks[1].add(R, b.R.on && surf < 2, clamp(0.6 + Math.abs(b.slip) * 0.1, 0.4, 1.2)); fx.exhaust(model.root.localToWorld(model.exhaust.clone()), { Z: f }, b.thr, g); }
   if (run.done && state === 'play') { run.done += dt; if (run.done > 2.1) { state = 'over'; document.body.dataset.state = 'over'; show('over'); } } else if (state === 'over') run.done += dt;
-  if (!paused) camera(dt, S, body); fx.eye = cam.position; if (g) fx.ambient(s.origin, g); fx.update(g, course.time === 'night' ? Math.min(world.floodHere || 0, 1.6) : dirtU.uSunVis.value); fire.update(g); world.update(cam, body || s.origin, time); cheer = damp(cheer, 0, 0.5, dt); U.uCheer.value = cheer;
+  if (!paused) camera(dt, S, body); fx.eye = cam.position; if (g) fx.ambient(s.origin, g); fx.update(g, world.time.base === 'night' ? Math.min(world.floodHere || 0, 1.6) : dirtU.uSunVis.value); fire.update(g); world.update(cam, body || s.origin, time); cheer = damp(cheer, 0, 0.5, dt); U.uCheer.value = cheer;
   audio.update({ rpm: b.rpm, thr: run.live && !run.done ? inp.thr : 0, limiter: false, speed: paused ? 0 : Math.hypot(b.vx || 0, b.vy || 0), slip: b.slip, ground: b.ground() && !crashT && state === 'play', surf: b.R.surf || 1, air: !b.ground(), crowd: 0.10 + 0.3 * cheer, slow, dist: 5, alive: !(crashT > 0.4) });
-  hud(false, dt); flash = damp(flash, 0, 9, dt); const T = course.time;
-  if (draw) post.render(Math.max(dt, 1 / 240), s.origin.clone().add(V(0, 0.85, 0)), { slow: 0, flash, exposure: world.time.exposure, heat: T === 'noon' ? 0.0006 : 0.0003, sun: U.uSunDir.value, shaft: T === 'night' ? [0, 0, 0] : T === 'golden' ? [1.5, 1.05, 0.62] : [0.5, 0.48, 0.44], warm: T === 'golden' ? 1 : 0.3, blur: opts.blur && tier.blur && state === 'play' });
+  hud(false, dt); flash = damp(flash, 0, 9, dt); const T = world.time, L = weather.update(paused ? 0 : g, cam, body || s.origin); scene.environmentIntensity = T.env * (1 + L * 4); world.skyU.uGain.value = T.skyGain * (1 + L * 2.2); post.air && post.air.frame(cam, T, world.sun, s.origin.y, L);
+  if (draw) post.render(Math.max(dt, 1 / 240), s.origin.clone().add(V(0, 0.85, 0)), { slow: 0, flash, exposure: world.time.exposure, heat: T.heat, sun: U.uSunDir.value, shaft: T.shaft, warm: T.warm, drops: 0, blur: opts.blur && tier.blur && state === 'play' });
 }
 
 // ------------------------------------------------------------------ HUD and menus
@@ -238,10 +241,10 @@ async function boot() {
     runs = await fetch(new URL('./runs.json', import.meta.url)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); field = await loadField(); $('#loadmsg').textContent = 'Digging ten courses'; await new Promise((r) => setTimeout(r, 20)); carve(field, COURSES);
     world = new TrialsWorld(renderer, scene, field, tier, COURSES); model = new BikeModel(scene, tier); rider = new Rider(scene, tier); rag = new Ragdoll(field); applyPaint();
     await Promise.all([world.load(), model.load(), rider.load().catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => rider.load()))]); await world.pendingProps(); const min = tier.fine ? 0.018 : 0.05; model.root.updateMatrixWorld(true); model.root.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.castShadow) return; const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); if (g.boundingSphere.radius * m.getWorldScale(V()).x < min) m.castShadow = false; });
-    fx = new FX(scene, field, tier); fire = new Fire(scene); post = new Post(renderer, scene, cam, tier); post.mb.k = 0.3; post.mb.uniforms.get('uKeepR').value.set(3, 8); resize(); wire(); hint(); sync(); const c = COURSES.find((q) => q.id === (Q.get('course') || store.get('last'))) || COURSES[0]; pick = c; await setCourse(c); $('#loadmsg').textContent = 'Compiling shaders'; bar(); menu(); await new Promise((r) => setTimeout(r, 30)); tick(1 / 60, true); $('#load').classList.add('gone'); last = performance.now(); if (!Q.has('manual')) requestAnimationFrame(frame);
+    fx = new FX(scene, field, tier); fire = new Fire(scene); weather = new Weather(scene, field, audio, tier); post = new Post(renderer, scene, cam, tier, { WetReflect, AirPass }); post.mb.k = 0.3; post.mb.uniforms.get('uKeepR').value.set(3, 8); resize(); wire(); hint(); sync(); const c = COURSES.find((q) => q.id === (Q.get('course') || store.get('last'))) || COURSES[0]; pick = c; await setCourse(c); $('#loadmsg').textContent = 'Compiling shaders'; bar(); menu(); await new Promise((r) => setTimeout(r, 30)); tick(1 / 60, true); $('#load').classList.add('gone'); last = performance.now(); if (!Q.has('manual')) requestAnimationFrame(frame);
     if (!Q.has('manual')) setTimeout(() => loadGhost().catch((e) => console.warn('ghost', e)), 1500);
     if (tier.tex === '4k') { const tag = $('#tex'); let n = 0; tag.classList.add('on'); world.stream4k(() => { tag.textContent = `4K terrain ${++n}/8`; if (n === 8) setTimeout(() => tag.classList.remove('on'), 1200); }).catch(() => tag.classList.remove('on')); }
-    window.DT = { COURSES, get state() { return state; }, get sim() { return sim; }, get B() { return B; }, get crash() { return crashT; }, get course() { return course; }, get ghost() { return ghost; }, loadGhost, runs, best, run, inp, key, tick, start, setCourse, restart, toCheckpoint, menu, pause, C, cam, world, field, model, rider, rag, fx, fire, post, scene, renderer, opts, go, THREE, targets, place: (i) => { run.cp = i; place(i); flags(); } };
+    window.DT = { COURSES, get state() { return state; }, get sim() { return sim; }, get B() { return B; }, get crash() { return crashT; }, get course() { return course; }, get ghost() { return ghost; }, loadGhost, runs, best, run, inp, key, tick, start, setCourse, restart, toCheckpoint, menu, pause, C, cam, world, field, model, rider, rag, fx, fire, post, weather, scene, renderer, opts, go, THREE, targets, place: (i) => { run.cp = i; place(i); flags(); } };
   } catch (e) { console.error(e); fail('Loading failed: ' + e.message); }
 }
 void json; addEventListener('resize', () => { if (renderer) resize(); }); addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });

@@ -219,5 +219,20 @@
   "loopStart": 0,
   "loopEnd": 1.7,
   "gain": 0.3
+ },
+ "rain_loop": {
+  "file": "rain_loop.mp3",
+  "loop": true,
+  "loopStart": 0.3,
+  "loopEnd": 15.2,
+  "gain": 0.8
+ },
+ "thunder_close": {
+  "file": "thunder_close.mp3",
+  "gain": 1.0
+ },
+ "thunder_far": {
+  "file": "thunder_far.mp3",
+  "gain": 0.9
  }
 }

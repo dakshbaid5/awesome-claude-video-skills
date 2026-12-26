@@ -65,7 +65,7 @@ uniform highp sampler2D uRut; uniform float uFine;
 uniform sampler2D uSNear, uSFar, uFarMaps;
 // sand, stony, dirt and cliff share two array textures: Direct3D allows a shader only 16 textures
 uniform highp sampler2DArray tGroundD, tGroundN;
-vec3 gN; float gR; vec3 tNor;
+vec3 gN; float gR; vec3 tNor; float gRut = 0.0, gTrk = 0.0, gFlat = 0.0;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vno(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 vec4 two(float t, vec2 uv, float far){ vec4 a = texture(tGroundD, vec3(uv, t)); vec4 b = texture(tGroundD, vec3(mat2(0.788, 0.616, -0.616, 0.788) * uv * 0.173 + 0.37, t)); return mix(a, vec4(mix(a.rgb, b.rgb, 0.72), a.a), far); }
@@ -111,6 +111,7 @@ void ground(out vec3 alb){
       if (dist < 9.0) { float kn = smoothstep(0.35, 0.65, abs(fract(ln.y * 9.0 + floor(ln.x * 14.0) * 0.5) - 0.5) * 2.0); rut += (kn - 0.5) * 0.35 * smoothstep(-0.15, -0.5, rut) * smoothstep(9.0, 4.0, dist); } }
     if (dist < 70.0) { float s1 = min(swirl(wp.xz, 3.0), swirl(wp.xz * 1.13, 11.0)); float k = smoothstep(0.075, 0.045, s1) * smoothstep(70.0, 30.0, dist) * trk * 0.5; rut -= k * (1.0 - rutW * 0.7); }
   }
+  gRut = rut; gTrk = trk; gFlat = N.y;
   // parallax and self-shadowing of the ground relief, near the camera only
   float fine = uFine * smoothstep(15.0, 7.0, dist) * (1.0 - wCl);
   if (fine > 0.01) {
@@ -202,6 +203,10 @@ export class World {
       patch(m, {
         baked: 'ground', uniforms: { ...u, ...own }, vHead: T_VHEAD, vMain: T_VMAIN, fHead: T_FHEAD, key: 'terrain',
         fMap: 'vec3 gAlb; ground(gAlb); diffuseColor.rgb = gAlb;', fRough: 'float roughnessFactor = clamp(gR * 0.75 + 0.28, 0.45, 1.0);', fNormal: 'normal = gN;',
+        // soaked soil, and water standing in the ruts and hollows of level ground
+        fWet: `if (uWet > 0.0) { vec2 p = vWP.xz; float d = distance(vWP, cameraPosition), lv = smoothstep(0.975, 0.9965, gFlat), h = wn(p * 0.23) * 0.56 + wn(p * 0.71 + 5.0) * 0.30 + wn(p * 2.9 + 11.0) * 0.14 - gRut * 0.10 + gTrk * 0.05;
+          float pud = lv * smoothstep(0.560, 0.615, h) * uWet, rim = lv * smoothstep(0.44, 0.58, h) * uWet; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.46, 0.44), uWet * (0.62 + 0.38 * rim)); roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor * 0.62 - 0.10 * rim, 0.22, 1.0), uWet);
+          vec2 rp = uRain > 0.0 ? ripple(p, uTime) * uRain * smoothstep(34.0, 10.0, d) * 0.16 : vec2(0.0); vec3 wN = normalize(vec3(rp.x, 1.0, rp.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.050, 0.030, 0.020), pud * 0.80); roughnessFactor = mix(roughnessFactor, 0.045, pud); normal = normalize(mix(normal, (viewMatrix * vec4(wN, 0.0)).xyz, pud * 0.985)); gMirror = pud; }`,
       });
       const me = new THREE.Mesh(i ? g1 : g0, m); me.frustumCulled = false; me.receiveShadow = i < 3; me.renderOrder = 2; this.scene.add(me);
       this.rings.push({ me, own, cell: 0.5 * 2 ** i });
@@ -237,17 +242,17 @@ export class World {
   // ---------------------------------------------------------------- sky and light
   buildSky() {
     const g = new THREE.SphereGeometry(1, 48, 32);
-    this.skyU = { tSky: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uNight: U.uNight, uSunU: { value: 0.638 }, uGain: { value: 1 }, uDisc: { value: new THREE.Vector3() }, uGround: { value: new THREE.Color(0.3, 0.17, 0.1) }, uEnv: { value: 0 } , uHaze: U.uHaze, uHazeSun: U.uHazeSun };
+    this.skyU = { tSky: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uNight: U.uNight, uSunU: { value: 0.638 }, uGain: { value: 1 }, uDisc: { value: new THREE.Vector3() }, uGround: { value: new THREE.Color(0.3, 0.17, 0.1) }, uEnv: { value: 0 }, uSat: { value: 1 }, uRain: U.uRain, uHaze: U.uHaze, uHazeSun: U.uHazeSun };
     const m = new THREE.ShaderMaterial({
       uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false,
       vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
-      fragmentShader: `varying vec3 vD; uniform sampler2D tSky; uniform vec3 uSun, uDisc, uGround, uHaze, uHazeSun; uniform float uSunU, uGain, uEnv, uNight; float h3(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
+      fragmentShader: `varying vec3 vD; uniform sampler2D tSky; uniform vec3 uSun, uDisc, uGround, uHaze, uHazeSun; uniform float uSunU, uGain, uEnv, uNight, uSat, uRain; float h3(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
         float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
         // one layer of stars: s cells per unit, share of cells left empty, dot radius
         vec3 stars(vec3 d, float s, float empty, float r){ vec3 g = d * s, id = floor(g), q = fract(g) - 0.5; vec3 j = vec3(h3(id + 3.1), h3(id + 7.7), h3(id + 1.3)) - 0.5; float m = pow(h3(id + 9.2), 5.0); return step(empty, h3(id)) * smoothstep(r + m * 0.08, 0.0, length(q - j * 0.6)) * (0.10 + 1.6 * m) * mix(vec3(1.0, 0.82, 0.66), vec3(0.72, 0.84, 1.0), h3(id + 5.0)); }
         void main(){ vec3 d = normalize(vD); float az = atan(d.z, d.x) - atan(uSun.z, uSun.x); float el = asin(clamp(d.y, -1.0, 1.0)) * 57.29578;
           float u = fract(uSunU + az / 6.2831853); float v = clamp((90.0 - el) / 94.0, 0.001, 0.999);
-          vec2 gx = dFdx(vec2(u, v)), gy = dFdy(vec2(u, v)); gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5); vec3 c = textureGrad(tSky, vec2(u, v), gx, gy).rgb; c = 8.0 * pow(c, vec3(2.4)) * uGain;
+          vec2 gx = dFdx(vec2(u, v)), gy = dFdy(vec2(u, v)); gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5); vec3 c = textureGrad(tSky, vec2(u, v), gx, gy).rgb; c = 8.0 * pow(c, vec3(2.4)) * uGain; c = max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, uSat), 0.0);
           if (uNight > 0.5) { float cl = dot(c, vec3(0.3, 0.6, 0.1)); vec3 g = d * 120.0, id = floor(g), q = fract(g) - 0.5; float h = h3(id); vec3 j = vec3(h3(id + 3.1), h3(id + 7.7), h3(id + 1.3)) - 0.5; float mag = pow(h3(id + 9.2), 6.0);
             float st = step(0.978, h) * smoothstep(0.13 + mag * 0.09, 0.0, length(q - j * 0.6)) * (0.22 + 3.2 * mag) * (1.0 - smoothstep(0.25, 0.9, cl * 0.45)) * (1.0 - uEnv);
             c = mix(vec3(0.030, 0.040, 0.070), vec3(0.0055, 0.0085, 0.020), smoothstep(0.0, 0.75, d.y)) + min(c, vec3(3.0)) * vec3(0.0065, 0.0080, 0.0125) + st * mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), h3(id + 5.0));
@@ -255,6 +260,7 @@ export class World {
               const vec3 MW = vec3(0.5345, 0.4676, 0.7040); float x = dot(d, MW), w = exp(-x * x * 16.0), core = exp(-x * x * 90.0), n = n3(d * 6.0) * 0.5 + n3(d * 13.0 + 4.0) * 0.3 + n3(d * 29.0 + 9.0) * 0.2, lane = smoothstep(0.44, 0.62, n3(d * 9.0 + 21.0) * 0.6 + n3(d * 21.0 + 2.0) * 0.4) * core;
               float hi = smoothstep(0.02, 0.35, d.y); c += (vec3(0.030, 0.034, 0.050) * w + vec3(0.075, 0.062, 0.060) * core) * (0.25 + 0.75 * smoothstep(0.25, 0.80, n)) * (1.0 - 0.8 * lane) * hi;
               c += (stars(d, 210.0, 0.962 - 0.05 * w, 0.21) * 3.2 + stars(d.zxy, 330.0, 0.950 - 0.10 * w, 0.26) * 1.5) * hi * (1.0 - 0.6 * lane); } }
+          if (uNight > 0.5) c = mix(c, vec3(0.012, 0.015, 0.024) * (0.6 + 0.8 * n3(d * vec3(3.0, 7.0, 3.0) + 3.0)), min(uRain, 0.97));
           float s = max(dot(d, uSun), 0.0);
           vec3 hz = mix(uHaze, uHazeSun, 0.18 * s + 0.82 * pow(s, 9.0));
           c = mix(c, hz, exp(-max(el, 0.0) * 0.50) * 0.55);
@@ -269,18 +275,18 @@ export class World {
     this.skies = {}; this.envs = {};
   }
   async setTime(name) {
-    const T = TIMES[name]; this.time = T; this.timeName = name;
+    const T = TIMES[name]; this.time = T; this.timeName = T.base;
     if (!this.skies[name]) { const t = await texture(`${T.sky}.webp`, { dir: 'world/', repeat: false, silent: true }); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; this.skies[name] = t; }
-    const night = name === 'night'; if (night) this.bakeFloods(); U.uNight.value = night ? 1 : 0; U.uFlC.value.setRGB(...T.sun).multiplyScalar(T.sunI); if (this.glow) this.glow.visible = night; if (this.flashes) this.flashes.visible = night;
-    const [el, az] = this.field.info.sun[name] || [T.el, T.az], e = el * Math.PI / 180;
-    U.uSunDir.value.set(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e)); U.uTOD.value.set(name === 'golden' ? 1 : 0, name === 'golden' ? 0 : 1);
+    const night = T.base === 'night'; if (night) this.bakeFloods(); U.uNight.value = night ? 1 : 0; U.uFlC.value.setRGB(...T.sun).multiplyScalar(T.sunI); if (this.glow) this.glow.visible = night; if (this.flashes) this.flashes.visible = night;
+    const [el, az] = this.field.info.sun[T.base] || [T.el, T.az], e = el * Math.PI / 180;
+    U.uSunDir.value.set(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e)); U.uTOD.value.set(T.base === 'golden' ? 1 : 0, T.base === 'golden' ? 0 : 1);
     U.uHaze.value.setRGB(...T.haze); U.uHazeSun.value.setRGB(...T.hazeSun); U.uFog.value = T.fog;
-    const s = this.skyU; s.uSun.value.copy(U.uSunDir.value); s.tSky.value = this.skies[name]; s.uSunU.value = name !== 'noon' ? 0.59985 : 0.595; s.uGain.value = T.skyGain; s.uDisc.value.set(...T.disc);
+    const s = this.skyU; s.uSun.value.copy(U.uSunDir.value); s.tSky.value = this.skies[name]; s.uSunU.value = T.sunU; s.uGain.value = T.skyGain; s.uSat.value = T.sat || 1; s.uDisc.value.set(...T.disc);
     this.sun.color.setRGB(...T.sun); this.sun.intensity = T.dl || T.sunI;
     if (!this.envs[name]) {
       const pm = new THREE.PMREMGenerator(this.renderer), sc = new THREE.Scene(), d = new THREE.Mesh(this.sky.geometry, this.sky.material); d.scale.setScalar(50); sc.add(d); d.frustumCulled = false;
       const disc = s.uDisc.value.clone(); s.uDisc.value.set(0, 0, 0); s.uEnv.value = 1;
-      s.uGround.value.setRGB(...(night ? [0.050, 0.030, 0.018] : name === 'golden' ? [0.34, 0.17, 0.085] : [0.62, 0.36, 0.22]));
+      s.uGround.value.setRGB(...T.ground);
       this.envs[name] = pm.fromScene(sc, 0, 0.1, 100).texture; s.uEnv.value = 0; s.uDisc.value.copy(disc);
     }
     this.scene.environment = this.envs[name]; this.scene.environmentIntensity = T.env; this.bakeStatic();

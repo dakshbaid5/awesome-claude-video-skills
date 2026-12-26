@@ -25,3 +25,6 @@ Edited, layered and looped for this game.
 587443 | "Scrap metal dropping / crashing" | SamsterBirdies | CC0 1.0 | https://freesound.org/s/587443/ | used in: crash_1, crash_2
 705363 | "Large backfiring motorbike passes by." | mudflea2 | CC0 1.0 | https://freesound.org/s/705363/ | used in: exhaust_pop_1, exhaust_pop_2
 819656 | "Human jumping down to gravel w/ impact" | DeqstersLab | CC0 1.0 | https://freesound.org/s/819656/ | used in: land_thud_1, land_thud_2, land_thud_3
+505113 | "Thunder, Close" | Fission9 | CC0 1.0 | https://freesound.org/s/505113/ | used in: thunder_close
+581124 | "Distant Thunder 3" | Fission9 | CC0 1.0 | https://freesound.org/s/581124/ | used in: thunder_far
+624645 | "Heavy_Rain_Loop.wav" | Rubaoliva | CC0 1.0 | https://freesound.org/s/624645/ | used in: rain_loop
