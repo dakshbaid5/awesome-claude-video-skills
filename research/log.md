@@ -35,3 +35,9 @@ Same selection for all niches (channels with a >20K video this week), channels c
 - Durable patterns: El Mapa Charla (14 long videos, nearly all >28K, different plot each time); GlobeRot (12, min 15K); Headlamp Guy (month of 480K-2.6M, different premise each time); What If Hours (one recurring "bully school" world, 78K-1.3M).
 - Lesson: a repeated template spikes then dies in ~1-2 weeks; a recurring WORLD with new plots holds.
 - Caveats: younger videos have had less time; small samples; winners-only selection.
+## Round 5 (22:00 UTC) - measured growth, 21:10 -> 21:58
+- Total views/hour of tracked videos: what-if 209K (194 videos), monster 141K (210), survival 137K (243; includes off-topic gaming), countryballs 37K (187).
+- New channels only, 1-10d videos, median views/h: what-if 165, countryballs 94, monster 85, survival 40.
+- Waves inside "YOU" stories (median views/h): powers/genetics/IQ 955, reborn-as 664, school/bully 466, raised-by 271, hidden identity 227, secret training 181, monster parent 115, countryballs 63, shelter 48.
+- If Factory (made 22 Dec) = one bully-family world; four videos climbing together.
+- Working pick: animated second-person "YOU" stories set in ONE original recurring world.
