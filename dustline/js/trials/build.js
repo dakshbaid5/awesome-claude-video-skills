@@ -30,6 +30,16 @@ export class Course {
   seesaw(dx, len, y, a0 = 0.3) { const lim = Math.min(0.42, Math.asin(Math.min(0.9, (y - 0.02) / (len / 2)))); return this.put({ t: 'seesaw', x: this.x + dx, y, len, lim, a0: Math.min(a0, lim) }); }
   bridge(L, sag = 0.5) { this.put({ t: 'bridge', x0: this.x, x1: this.x + L, y0: 0, y1: 0, n: Math.max(6, Math.round(L / 0.62)), sag }); return this; }
   lift(dx, w, y0, y1, per = 5, ph = 0) { return this.put({ t: 'lift', x: this.x + dx, w, y0, y1, per, ph }); }
+  /** Planks that give way shortly after a wheel touches them, or at once when the bike passes `trig` (an explosive charge). */
+  fall(dx, w, y, o = {}) { return this.put({ t: 'fall', x: this.x + dx, w, y, wait: 0.5, ...o, trig: o.trig === undefined ? undefined : this.x + o.trig }); }
+  /** A log on cables, swinging along the course on the clock. y: height of the beam it hangs from. */
+  swing(dx, y, len, r, per = 3.6, amp = 0.9, ph = 0) { return this.put({ t: 'swing', x: this.x + dx, y, len, r, per, amp, ph }); }
+  /** A powered roller. spin: surface speed in m/s, positive carries the wheels forward. */
+  drum(dx, r, y, spin = -2) { return this.put({ t: 'drum', x: this.x + dx, y, r, spin }); }
+  /** A ramp hinged at its near end that drops from angle a0 to a1 once the bike passes trig. */
+  draw(dx, len, y, a0, a1, trig = -10) { return this.put({ t: 'draw', x: this.x + dx, y, len, a0, a1, trig: this.x + dx + trig }); }
+  /** Corrugated pipe to ride through. */
+  tunnel(dx, len, r = 2.1) { return this.put({ t: 'tunnel', x: this.x + dx, y: 0, len, r }); }
   barrel(dx, y = 0.3, r = 0.3) { return this.put({ t: 'barrel', x: this.x + dx, y, r }); }
   crate(dx, y = 0.35, w = 0.7, h = 0.7) { return this.put({ t: 'crate', x: this.x + dx, y, w, h, d: 16 }); }
   boom(dx = 0, k = 1) { this.deco.push({ t: 'boom', x: this.x + dx, h: this.h, k }); return this; }

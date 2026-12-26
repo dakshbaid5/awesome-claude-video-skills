@@ -1,6 +1,6 @@
 // Dustline Trials: one bike, one line from left to right. Boot, input, runs, camera, HUD and menus.
 import * as THREE from 'three';
-import { TIERS, U, clamp, lerp, damp, smooth, onProgress, expect, json } from '../shared.js';
+import { TIERS, U, clamp, lerp, damp, smooth, onProgress, expect, json, newTurn, dropOld } from '../shared.js';
 import { loadField } from '../world.js';
 import { BikeModel, dirtU, paint } from '../bike.js';
 import { Rider, TRICKS } from '../rider.js';
@@ -11,9 +11,10 @@ import { Audio } from '../audio.js';
 import { TEAMS } from '../rivals.js';
 import { COURSES as DEFS, LEVELS } from './courses.js';
 import { Course } from './build.js';
-import { Sim, H, stance } from './phys.js';
+import { Sim, H, stance, BIKES } from './phys.js';
 import { TrialsWorld, Movers, carve, LOOP } from './site.js';
 import { Fire } from './fire.js';
+import { PLACES } from './places.js';
 import { Weather } from './weather.js';
 import { WetReflect, AirPass } from './air.js';
 
@@ -78,13 +79,26 @@ function padMenu(dt) {
 }
 
 // ------------------------------------------------------------------ runs
+/** Everything of one place: its terrain with the courses dug in, plants, buildings and people. Only one is in memory at a time. */
+async function openPlace(id) {
+  const P = PLACES[id], mineC = COURSES.filter((c) => c.place === id); newTurn(); if (world) { if (movers) movers.dispose(); movers = null; world.dispose(); world = null; }
+  const F = await loadField(P.dir); if (field) { for (const k of Object.keys(field)) delete field[k]; Object.assign(field, F); } else field = F; $('#loadmsg').textContent = 'Digging the courses'; await new Promise((r) => setTimeout(r, 20)); carve(field, mineC);
+  const w = new TrialsWorld(renderer, scene, field, tier, mineC, P); await w.load(); await w.pendingProps(); world = w; if (fx) { fx.tint = P.tint; fx.clods.material.color.set(P.clod || 0x6b3a20); } dropOld();
+  if (tier.tex === '4k') { const tag = $('#tex'); let n = 0; w.streaming = true; setTimeout(() => { if (world !== w) return; tag.classList.add('on'); w.stream4k(() => { tag.textContent = `4K ground ${++n}/8`; if (n === 8) setTimeout(() => tag.classList.remove('on'), 1200); }).catch(() => tag.classList.remove('on')); }, 1200); }
+}
+let travelling = null;
+async function travel(c) {
+  const P = PLACES[c.place], L = $('#load'), was = state; state = 'travel'; $('#loadh').textContent = P.name; $('#loadmsg').textContent = P.about; expect(60); $('#bar').style.transform = 'scaleX(0)'; L.classList.remove('gone'); if (ghost) ghost.g.visible = false; await new Promise((r) => setTimeout(r, 420));
+  course = null; await openPlace(c.place); L.dataset.p = ''; state = was;
+}
+const bikeNow = () => BIKES.find((b) => b.id === opts.bike) || BIKES[1];
 async function setCourse(c, quiet) {
-  if (course === c) return; const was = course; course = c; store.set('last', c.id); for (const k in world.groups) world.groups[k].visible = k === c.id; if (movers) movers.dispose(); sim = new Sim(c); movers = new Movers(world, c); world.setCourse(c); movers.bind(sim); fx.clear(); if (fire) fire.clear();
+  if (travelling) await travelling; if (course === c) return; let far = false; if (c.place !== world.site.id) { far = true; travelling = travel(c); try { await travelling; } finally { travelling = null; } } const was = course; course = c; store.set('last', c.id); for (const k in world.groups) world.groups[k].visible = k === c.id; if (movers) movers.dispose(); sim = new Sim(c, bikeNow()); movers = new Movers(world, c); world.setCourse(c); movers.bind(sim); fx.clear(); if (fire) fire.clear();
   if (!was || was.time !== c.time) { await world.setTime(c.time); fx.light(world.time, world.time.fx); fx.wet = world.time.wet || 0; weather.set(world.time); } else world.bakeStatic(); if (course !== c) return;
-  place(0); flags(); void quiet;
+  place(0); flags(); void quiet; if (far) { tick(1 / 60, true); C.cut = true; await new Promise((r) => setTimeout(r, 60)); $('#load').classList.add('gone'); last = performance.now(); }
 }
 function flags() { world.flagState(course, run.cp); $$('#cps i').forEach((e, i) => e.classList.toggle('on', i < run.cp)); }
-function place(i) { crashT = 0; rag.p = null; sim.spawn(course.cps[i] || 0); accum = 0; for (let k = 0; k < 90; k++) { sim.t = run.t; sim.step({ thr: 0, brk: 0.35, lean: 0, hop: false }); } sim.t = run.t; sim.bike.events.length = 0; A = B = snap(); movers.update(); C.cut = true; $('#crash').classList.remove('on'); rider.trick = null; }
+function place(i) { crashT = 0; rag.p = null; sim.t = run.t; sim.live = false; sim.spawn(course.cps[i] || 0); accum = 0; for (let k = 0; k < 90; k++) { sim.t = run.t; sim.hold = true; sim.step({ thr: 0, brk: 0.35, lean: 0, hop: false }); } sim.hold = false; sim.live = true; sim.t = run.t; sim.bike.events.length = 0; A = B = snap(); movers.update(); C.cut = true; $('#crash').classList.remove('on'); rider.trick = null; }
 async function start(c) {
   await setCourse(c); state = 'play'; document.body.dataset.state = 'play'; show(null); audio.start && audio.start(); $('#cname').textContent = c.name; bar(); restart(true); $('#hint').classList.add('on'); setTimeout(() => $('#hint').classList.remove('on'), 9000); canvas.focus();
 }
@@ -123,12 +137,14 @@ function simulate(dt) {
   }
   for (const d of course.deco) if (d.t === 'boom' && !run.booms.has(d) && B.x > d.x - 1 && B.x < d.x + 8 && run.live) { run.booms.add(d); for (const q of [-2.9, 3.2]) boomAt(d.x, q, d.k || 1); }
 }
-function boomAt(s, q, k) { const p = course.world(s, q); p[1] = field.terrain(p[0], p[2]); fire.boom(p, k); audio.play('crash_1', 0.35 * k, 0.45, 0.02); audio.play('land_thud_3', 0.9 * k, 0.42, 0.02); for (let i = 0; i < 9; i++) { const g = 0.13 + Math.random() * 0.1; fx.puff(p[0] + Math.random() - 0.5, p[1] + 1 + i * 0.35, p[2] + Math.random() - 0.5, Math.random() - 0.5, 2.5 + Math.random() * 2.5, Math.random() - 0.5, 2 + Math.random() * 1.8, 1.3, 1.1 + Math.random(), 0.7, [g, g * 0.93, g * 0.88], p[1], 0.5); } flash = Math.max(flash, 0.12 * k); shake = Math.max(shake, 0.12 * k); rumble(0.6, 0.3, 200); }
+function boomAt(s, q, k, y) { const p = course.world(s, q); p[1] = y === undefined ? field.terrain(p[0], p[2]) : course.at[3] + y - 0.4; fire.boom(p, k); audio.play('crash_1', 0.35 * k, 0.45, 0.02); audio.play('land_thud_3', 0.9 * k, 0.42, 0.02); for (let i = 0; i < 9; i++) { const g = 0.13 + Math.random() * 0.1; fx.puff(p[0] + Math.random() - 0.5, p[1] + 1 + i * 0.35, p[2] + Math.random() - 0.5, Math.random() - 0.5, 2.5 + Math.random() * 2.5, Math.random() - 0.5, 2 + Math.random() * 1.8, 1.3, 1.1 + Math.random(), 0.7, [g, g * 0.93, g * 0.88], p[1], 0.5); } flash = Math.max(flash, 0.12 * k); shake = Math.max(shake, 0.12 * k); rumble(0.6, 0.3, 200); }
 function event(e) {
   const b = sim.bike; if (e.e === 'land') {
     const k = clamp(e.v / 11, 0, 1), P = b.R.p || b.F.p; audio.play(`land_thud_${1 + (Math.random() * 3 | 0)}`, 0.15 + k * 0.85, 0.92 + Math.random() * 0.16); shake = Math.max(shake, k * 0.16); rumble(k * 1.1, k * 0.6, 90 + k * 200); if (P && e.v > 2 && (b.R.on ? b.R : b.F).surf < 2) { const w = wp(P, B.q); fx.burst(w, vel3(b.vx, b.vy).toArray(), k * 0.9); }
     const n = Math.floor((Math.abs(e.turn) + 0.9) / (Math.PI * 2)); if (n > 0 && !run.done) { run.flips += n; say((n > 1 ? { 2: 'Double ', 3: 'Triple ' }[n] || n + '× ' : '') + (e.turn > 0 ? 'backflip' : 'front flip'), `${e.air.toFixed(1)} s in the air`, 'hot'); cheer = 1; audio.play('crowd_cheer_2', 0.8, 1, 1); } else if (e.air > 1.35 && !run.done) { say('Big air', e.air.toFixed(1) + ' s'); cheer = Math.max(cheer, 0.7); }
-  } else if (e.e === 'hop') { audio.play('land_thud_2', 0.18, 1.5); } else if (e.e === 'loop') { cheer = 1; audio.play('crowd_cheer_1', 0.6, 1, 2); say('Loop', '', 'hot'); }
+  } else if (e.e === 'blast') { for (const q of [-1.5, 1.6]) boomAt(e.x, q, 0.9, e.y); }
+  else if (e.e === 'crack' || e.e === 'drop') { audio.play('crash_2', 0.5, e.e === 'drop' ? 0.6 : 1.1, 0.05); const p = course.world(e.x, 0, e.y); fx.burst(p, [0, 0, 0], 0.35); }
+  else if (e.e === 'hop') { audio.play('land_thud_2', 0.18, 1.5); } else if (e.e === 'loop') { cheer = 1; audio.play('crowd_cheer_1', 0.6, 1, 2); say('Loop', '', 'hot'); }
   else if (e.e === 'crash') {
     crashT = 0.001; const s = pose(B), v = vel3(b.vx, b.vy); present(s, riderState(0.001), 0.001); shake = 0.4; slowT = 0.45; rumble(1, 0.8, 450); audio.play('crash_1', 1); audio.play('land_thud_3', 0.9); audio.play('crowd_cheer_2', 0.35, 0.8, 1);
     if (rider.ok) rag.start(rider, { pos: s.origin.clone().add(V(0, 0.55, 0).applyQuaternion(s.q)), q: s.q }, v, b.b.getAngularVelocity(), V(1, 0, 0).applyQuaternion(s.q)); $('#crashwhy').textContent = e.why; if (!run.done) $('#crash').classList.add('on');
@@ -186,7 +202,7 @@ function camera(dt, s, body) {
 // ------------------------------------------------------------------ frame
 let last = 0, fps = 60, tuneT = 0, fpsT = 0, hudT = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; if (dt <= 0 || state === 'boot' || document.hidden) return; tick(dt, true);
+  requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.1); last = now; if (dt <= 0 || state === 'boot' || state === 'travel' || document.hidden) return; tick(dt, true);
   fps = lerp(fps, 1 / dt, 0.05); tuneT += dt; if ((fpsT += dt) > 0.5) { fpsT = 0; $('#fps').textContent = opts.fps ? `${Math.round(fps)} fps, ${canvas.width}×${canvas.height}` : ''; } if (tuneT > 1.5 && state !== 'pause' && !Q.has('dpr')) { tuneT = 0; const o = scaleDyn; if (fps < 47) { if (scaleDyn > 0.75) scaleDyn -= 0.1; else if (post.air && !post.air.off) post.air.off = true; else if (post.ao && post.ao.enabled) post.ao.enabled = false; else scaleDyn = Math.max(0.5, scaleDyn - 0.1); } // shed the costly effects before the picture goes soft
     else if (fps > 58.5 && scaleDyn < 1) scaleDyn = Math.min(1, scaleDyn + 0.05); if (o !== scaleDyn) resize(); }
 }
@@ -238,13 +254,11 @@ function wire() {
 async function boot() {
   expect(64); onProgress((p) => { $('#bar').style.transform = `scaleX(${p})`; });
   try {
-    runs = await fetch(new URL('./runs.json', import.meta.url)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); field = await loadField(); $('#loadmsg').textContent = 'Digging ten courses'; await new Promise((r) => setTimeout(r, 20)); carve(field, COURSES);
-    world = new TrialsWorld(renderer, scene, field, tier, COURSES); model = new BikeModel(scene, tier); rider = new Rider(scene, tier); rag = new Ragdoll(field); applyPaint();
-    await Promise.all([world.load(), model.load(), rider.load().catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => rider.load()))]); await world.pendingProps(); const min = tier.fine ? 0.018 : 0.05; model.root.updateMatrixWorld(true); model.root.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.castShadow) return; const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); if (g.boundingSphere.radius * m.getWorldScale(V()).x < min) m.castShadow = false; });
-    fx = new FX(scene, field, tier); fire = new Fire(scene); weather = new Weather(scene, field, audio, tier); post = new Post(renderer, scene, cam, tier, { WetReflect, AirPass }); post.mb.k = 0.3; post.mb.uniforms.get('uKeepR').value.set(3, 8); resize(); wire(); hint(); sync(); const c = COURSES.find((q) => q.id === (Q.get('course') || store.get('last'))) || COURSES[0]; pick = c; await setCourse(c); $('#loadmsg').textContent = 'Compiling shaders'; bar(); menu(); await new Promise((r) => setTimeout(r, 30)); tick(1 / 60, true); $('#load').classList.add('gone'); last = performance.now(); if (!Q.has('manual')) requestAnimationFrame(frame);
+    runs = await fetch(new URL('./runs.json', import.meta.url)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); const c = COURSES.find((q) => q.id === (Q.get('course') || store.get('last'))) || COURSES[0]; $('#loadh').textContent = PLACES[c.place].name; $('#loadmsg').textContent = PLACES[c.place].about; const op = openPlace(c.place); while (!field) await Promise.race([op, new Promise((r) => setTimeout(r, 30))]); model = new BikeModel(scene, tier); rider = new Rider(scene, tier); rag = new Ragdoll(field); applyPaint();
+    await Promise.all([op, model.load(), rider.load().catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => rider.load()))]); const min = tier.fine ? 0.018 : 0.05; model.root.updateMatrixWorld(true); model.root.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.castShadow) return; const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); if (g.boundingSphere.radius * m.getWorldScale(V()).x < min) m.castShadow = false; });
+    fx = new FX(scene, field, tier); fire = new Fire(scene); weather = new Weather(scene, field, audio, tier); post = new Post(renderer, scene, cam, tier, { WetReflect, AirPass }); post.mb.k = 0.3; post.mb.uniforms.get('uKeepR').value.set(3, 8); resize(); wire(); hint(); sync(); fx.tint = PLACES[c.place].tint; fx.clods.material.color.set(PLACES[c.place].clod || 0x6b3a20); pick = c; await setCourse(c); $('#loadmsg').textContent = 'Compiling shaders'; bar(); menu(); await new Promise((r) => setTimeout(r, 30)); tick(1 / 60, true); $('#load').classList.add('gone'); last = performance.now(); if (!Q.has('manual')) requestAnimationFrame(frame);
     if (!Q.has('manual')) setTimeout(() => loadGhost().catch((e) => console.warn('ghost', e)), 1500);
-    if (tier.tex === '4k') { const tag = $('#tex'); let n = 0; tag.classList.add('on'); world.stream4k(() => { tag.textContent = `4K terrain ${++n}/8`; if (n === 8) setTimeout(() => tag.classList.remove('on'), 1200); }).catch(() => tag.classList.remove('on')); }
-    window.DT = { COURSES, get state() { return state; }, get sim() { return sim; }, get B() { return B; }, get crash() { return crashT; }, get course() { return course; }, get ghost() { return ghost; }, loadGhost, runs, best, run, inp, key, tick, start, setCourse, restart, toCheckpoint, menu, pause, C, cam, world, field, model, rider, rag, fx, fire, post, weather, scene, renderer, opts, go, THREE, targets, place: (i) => { run.cp = i; place(i); flags(); } };
+    window.DT = { COURSES, PLACES, get state() { return state; }, get sim() { return sim; }, get B() { return B; }, get crash() { return crashT; }, get course() { return course; }, get ghost() { return ghost; }, loadGhost, runs, best, run, inp, key, tick, start, setCourse, restart, toCheckpoint, menu, pause, C, cam, get world() { return world; }, get field() { return field; }, model, rider, rag, fx, fire, post, weather, scene, renderer, opts, go, THREE, targets, place: (i) => { run.cp = i; place(i); flags(); } };
   } catch (e) { console.error(e); fail('Loading failed: ' + e.message); }
 }
 void json; addEventListener('resize', () => { if (renderer) resize(); }); addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });

@@ -40,6 +40,7 @@ export class FX {
     this.tracks = [new Track(scene, field, 0.062, 0), new Track(scene, field, 0.078, 1)];
   }
   puff(x, y, z, vx, vy, vz, life, drag, size, rise, col, gy, dens = 1) {
+    if (this.tint && col[0] > col[2] * 1.15) { col = [col[0] * this.tint[0], col[1] * this.tint[1], col[2] * this.tint[2]]; if (this.tint[0] < 1) dens *= 0.55; }
     if (this.wet && col[0] > col[2] * 1.15) { const w = this.wet; life *= 1 - 0.6 * w; size *= 1 - 0.45 * w; dens *= 1 - 0.45 * w; vy *= 1 + 0.5 * w; rise = -1.2 * w; col = [0.50, 0.47, 0.45]; } // wet ground throws spray, not dust
     const i = this.i++ % this.N, a = this.a, o = i * 4; a.p.set([x, y, z, this.time], o); a.v.set([vx, vy, vz, Math.random() * 0.999 + Math.round(dens * 100)], o); a.k.set([life, drag, size, rise], o); a.c.set([col[0], col[1], col[2], gy], o); this.dirty = true;
   }

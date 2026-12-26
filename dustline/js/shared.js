@@ -57,7 +57,7 @@ TIMES.nightrain = { ...TIMES.night, heat: 0, wet: 1, rain: 0.9, rainC: [0.05, 0.
 
 // Uniforms shared by reference between every patched material.
 export const U = {
-  uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uMirror: { value: 0 }, // wetness, rainfall, whether a reflection pass reads alpha
+  uTime: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 }, uMirror: { value: 0 }, // wetness, rainfall, whether a reflection pass reads alpha
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uHaze: { value: new THREE.Color() },
   uHazeSun: { value: new THREE.Color() },
@@ -68,14 +68,14 @@ export const U = {
   uNight: { value: 0 }, uFlood: { value: null }, uFlC: { value: new THREE.Color(1, 1, 1) }, uMoon: { value: new THREE.Color(0.62, 0.82, 1.25) }, // night: rgb = summed direction, a = brightness
   uTOD: { value: new THREE.Vector2(1, 0) }, // selects golden / noon channel
   uFocus: { value: new THREE.Vector3() },   // centre of the dynamic shadow map
-  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uFP: { value: new THREE.Vector4(0, 0, 0, 0) }, uFC: { value: new THREE.Vector4(0, 0, 0, 0) }, uCheer: { value: 0 },
+  uVM: { value: new THREE.Matrix4() }, uVS: { value: vs0, none: vs0 }, uVOn: { value: 0 }, uFine: { value: 1 }, uFP: { value: new THREE.Vector4(0, 0, 0, 0) }, uFC: { value: new THREE.Vector4(0, 0, 0, 0) }, uCheer: { value: 0 },
   uWind: { value: new THREE.Vector2(0.8, 0.35) },
 };
 
 const COMMON = /* glsl */`
 uniform vec3 uSunDir, uHaze, uHazeSun; uniform float uFog, uTime;
 uniform sampler2D uMaps, uAO; uniform vec2 uTOD; uniform vec3 uFocus;
-varying vec3 vWP; uniform float uWet, uRain, uMirror; float gMirror = 0.0;
+varying vec3 vWP; uniform float uWet, uSnow, uRain, uMirror; float gMirror = 0.0;
 float wh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }
 // rings spreading where drops land
@@ -127,11 +127,12 @@ export function patch(mat, opts = {}) {
       .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + COMMON + (opts.fHead || ''))
       .replace('#include <fog_fragment>', '')
       .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = aerial(gl_FragColor.rgb, vWP);\n#ifdef OPAQUE\n gl_FragColor.a = 1.0 - gMirror * uMirror;\n#endif\n#include <tonemapping_fragment>');
-    const baked = opts.baked || 'object';
+    const baked = opts.baked || 'object', cap = baked === 'object' ? opts.snow ?? 0.6 : 0;
     const pre = baked === 'none' ? (opts.sunVis ? 'gBakedSun = uSunVis;' : '')
       : `bakedLight(vWP, ${baked === 'ground' ? 'vec2(0.0)' : `uSunDir.xz * ${(opts.bakedOffset || 0).toFixed(2)}`});`;
     f = f.replace('#include <map_fragment>', pre + '\n' + (opts.fMap || '#include <map_fragment>'));
-    f = f.replace('#include <normal_fragment_maps>', (opts.fNormal || '#include <normal_fragment_maps>') + '\n' + (opts.fWet || `if (uWet > 0.0) { float up = (vec4(normal, 0.0) * viewMatrix).y, fl = smoothstep(0.25, 0.9, up); float w = uWet * (0.30 + 0.70 * fl), pool = uWet * smoothstep(0.93, 0.99, up) * smoothstep(0.35, 0.62, wn(vWP.xz * 1.3) * 0.6 + wn(vWP.xz * 4.1) * 0.4);
+    f = f.replace('#include <normal_fragment_maps>', (opts.fNormal || '#include <normal_fragment_maps>') + '\n' + (cap ? `if (uSnow > 0.0) { vec3 gw = (vec4(normalize(nonPerturbedNormal), 0.0) * viewMatrix).xyz, dw = (vec4(normal, 0.0) * viewMatrix).xyz; float up = ${opts.snowLeaf ? 'abs(gw.y) * 0.45 + abs(dw.y) * 0.45' : 'gw.y * 0.6 + dw.y * 0.4'}, nz = wn(vWP.xz * 2.1 + vWP.y) * 0.6 + wn(vWP.xz * 7.3) * 0.4, sn = uSnow * smoothstep(${opts.snowLeaf ? '0.30, 0.62' : '0.52, 0.74'}, up + (nz - 0.5) * 0.42) * ${cap.toFixed(2)};
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.82, 0.86), sn); roughnessFactor = mix(roughnessFactor, 0.80, sn); metalnessFactor *= 1.0 - sn; normal = normalize(mix(normal, normalize(nonPerturbedNormal), sn * 0.65)); }\n` : '') + (opts.fWet || `if (uWet > 0.0) { float up = (vec4(normal, 0.0) * viewMatrix).y, fl = smoothstep(0.25, 0.9, up); float w = uWet * (0.30 + 0.70 * fl), pool = uWet * smoothstep(0.93, 0.99, up) * smoothstep(0.35, 0.62, wn(vWP.xz * 1.3) * 0.6 + wn(vWP.xz * 4.1) * 0.4);
       diffuseColor.rgb *= 1.0 - 0.34 * w * (1.0 - metalnessFactor); roughnessFactor = max(0.05, mix(roughnessFactor * (1.0 - 0.45 * w), 0.07, pool * 0.85)); normal = normalize(mix(normal, normalize(nonPerturbedNormal), pool * 0.8)); gMirror = pool * 0.7 * step(vWP.y, cameraPosition.y); }`));
     if (opts.fRough) f = f.replace('#include <roughnessmap_fragment>', opts.fRough);
     if (opts.fMetal) f = f.replace('#include <metalnessmap_fragment>', opts.fMetal);
@@ -171,6 +172,11 @@ export async function texture(name, { srgb = false, repeat = false, aniso = 8, d
   if (!silent) tick();
   return t;
 }
+/** The same file is loaded once and kept until a place that does not use it has replaced the one that did. */
+const kept = new Map(); let turn = 0;
+export function shareTexture(name, o = {}) { const k = (o.dir || 'tex/') + name + (o.srgb ? '|s' : ''); let e = kept.get(k); if (!e) { e = { p: texture(name, o) }; kept.set(k, e); e.p.catch(() => kept.delete(k)); } e.turn = turn; return e.p; }
+export function newTurn() { turn++; }
+export function dropOld() { for (const [k, e] of kept) if (e.turn < turn) { kept.delete(k); e.p.then((t) => { t.dispose(); t.image && t.image.close && t.image.close(); }, () => {}); } }
 /** Raw bytes of an image, bypassing colour management and premultiplication. */
 export async function pixels(url) {
   const b = await bitmap(url);
@@ -188,7 +194,9 @@ async function loadGlb(file) {
   return gltf.parseAsync(buf, A + 'geo/');
 }
 /** Load a GLB and bake node transforms into plain float geometry (undoes quantisation offsets). */
-export async function geometries(file) {
+const models = new Map();
+export function geometries(file) { let p = models.get(file); if (!p) { p = readGeometries(file); models.set(file, p); p.catch(() => models.delete(file)); } return p; }
+async function readGeometries(file) {
   const g = await loadGlb(file); g.scene.updateMatrixWorld(true);
   const out = {};
   g.scene.traverse((o) => {
