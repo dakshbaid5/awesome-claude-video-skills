@@ -12,6 +12,9 @@ const ALPS = [[-420, 360, 1.52, 10.17, -0.0027], [40, 395, 1.66, 7.46, 0.0001], 
 const LAKE = [[-430, -128, 1.53, 9.26, -0.0022], [20, -150, 1.62, 6.7, 0.0063], [-420, 10, 1.62, 11.6, -0.0015], [40, -5, 1.5, 12.44, -0.0044], [-410, 150, 1.5, 12.27, 0.0071], [20, 165, 1.63, 11.98, 0.0011], [-430, 300, 1.6, 14.2, -0.0045], [30, 315, 1.52, 14.4, -0.0036]];
 const alp = (i) => ({ place: 'alps', at: ALPS[i], slope: ALPS[i][4] }), lake = (i) => ({ place: 'lake', at: LAKE[i], slope: LAKE[i][4] });
 
+export const ARENA = [-100, 0, Math.PI / 2, 0, 0];
+const cup = { place: 'arena', at: ARENA, slope: 0, wide: 6.2, event: true, time: 'stadium', tip: '' };
+
 export const LEVELS = ['Beginner', 'Easy', 'Medium', 'Hard', 'Extreme'];
 export const COURSES = [
   { id: 'first', name: 'First Light', level: 0, time: 'dawn', tip: 'Lean back over the crests, forward up the hills.', ...at(1), make: (c) => c
@@ -183,4 +186,31 @@ export const COURSES = [
   { id: 'mile', event: true, name: 'The Long Straight', level: 0, time: 'lakegold', tip: '', ...lake(2), make: (c) => c.flat(120).bump(14, 0.25).flat(60).bump(16, 0.35).flat(60).bump(12, 0.3).flat(20).finish() },
   { id: 'wall', event: true, name: 'The Wall', level: 2, time: 'alpnoon', tip: '', ...alp(7), make: (c) => c
     .flat(20).hill(10, 2.4).flat(6).hill(9, 3.0).flat(6).hill(9, 3.6).flat(6).hill(8.5, 4.1).flat(6).hill(8, 4.6).flat(6).hill(7.5, 5.2).flat(6).finish() },
+
+  // ---------------------------------------------------------------- the stadium: two lanes, nothing that moves, short and fast
+  { id: 'cup1', name: 'Opening Night', level: 0, ...cup, make: (c) => c
+    .flat(18).bump(8, 1.1).flat(4).kick(5, 1.2).gap(5, 3).land(8, 1.2).flat(8).cp()
+    .span([[0, 0], [5, 1.4], [11, 1.4], [15, 0]]).flat(6).log(0, 0.24).flat(8).cp()
+    .whoops(4, 4, 0.5).flat(5).kick(5, 1.3).gap(6, 3).land(9, 1.3).flat(8).cp()
+    .hill(10, 2.8).flat(3).boom().kick(5, 1.1).gap(6, 3).land(12, 3.9).flat(8).finish() },
+  { id: 'cup2', name: 'Double Header', level: 1, ...cup, make: (c) => c
+    .flat(18).kick(5, 1.3).gap(6, 3).land(5, 0.8).kick(5, 1.2).gap(6, 3).land(9, 1.7).flat(8).cp()
+    .deck([[-0.2, 0], [6, 2.2]]).container(6.05).container(14.4).deck([[20.5, 2.59], [26, 0]]).flat(33).cp()
+    .log(0, 0.3).flat(6).logs(0, 0.26).flat(9).cp()
+    .kick(6, 1.8).gap(8, 3.5).land(11, 1.8).flat(6).boom().bump(10, 2).flat(10).finish() },
+  { id: 'cup3', name: 'Floodlights', level: 2, ...cup, make: (c) => c
+    .flat(17).box(0, 3, 0.8, { look: 'pallets' }).box(3, 3, 1.5, { look: 'pallets' }).flat(14).cp()
+    .kick(6, 1.9).gap(9, 3.5).land(11, 1.9).flat(11).loop(8, 3.3).flat(24).cp()
+    .tyre(0, 0.55).flat(4).tyre(0, 0.65).flat(9).hill(5, 1.6).gap(4.4, 3.5).flat(3).gap(4.6, 3.5).flat(3).land(6, 1.6).flat(6).cp()
+    .hill(10, 3.2).flat(3).boom(0, 1.2).kick(6, 1.8).gap(9, 3.5).land(14, 5).flat(8).finish() },
+  { id: 'cup4', name: 'Steel and Noise', level: 2, ...cup, make: (c) => c
+    .flat(18).kick(6, 2).gap(8, 3.5).land(10, 2).flat(9).cp()
+    .deck([[-0.2, 0], [6, 2.2]]).container(6.05).deck([[7.4, 2.59], [12.06, 4.75]]).container(12.11).container(12.11, 2.59).deck([[18.2, 5.18], [35, 0]]).flat(41).cp()
+    .rock(0, 'boulder_05', 0.9).flat(6).rock(0, 'boulder_02', 1.0).flat(10).cp()
+    .hill(9, 2.8).flat(3).kick(5, 1.6).gap(9, 3.5).land(8, 2.0).boom(0, 1.2).kick(6, 1.8).gap(9, 3.5).land(13, 4.2).flat(8).finish() },
+  { id: 'cup5', name: 'The Final', level: 3, ...cup, make: (c) => c
+    .flat(17).logs(0, 0.32).flat(8).box(0, 2.8, 1.0, { look: 'pallets' }).box(2.8, 2.8, 1.9, { look: 'pallets' }).flat(14).cp()
+    .hill(6, 2).gap(4.6, 3.5).flat(2.6).gap(4.6, 3.5).flat(2.4).gap(4.4, 3.5).flat(3).land(6, 2).flat(6).cp()
+    .kick(7, 2.4).gap(12, 3.5).land(13, 2.4).flat(11).loop(8, 3.5).flat(24).cp()
+    .rock(0, 'boulder_04', 1.0).rock(3, 'boulder_02', 1.2).flat(11).hill(8, 3).flat(3).boom(0, 1.4).kick(7, 2.3).gap(12, 3.5).land(15, 5.3).flat(8).finish() },
 ].map((m) => { m.place ||= 'canyon'; return new Course(m, m.make); });

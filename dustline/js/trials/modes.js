@@ -31,3 +31,17 @@ export const GAMES = [
 ];
 export const medalOf = (G, v) => { let m = 0; G.goals.forEach((x, i) => { if (v >= x - 1e-6) m = i + 1; }); return m; };
 export const showScore = (G, v) => (G.unit === 'turns' ? `${Math.round(v)} ${Math.round(v) === 1 ? 'turn' : 'turns'}` : `${v.toFixed(1)} ${G.unit}`);
+
+// ---- stadium cups: three heats each, one rival per heat. [course, rider, how much longer than the fastest known run the rider takes]
+export const CUPS = [
+  { id: 'new', name: 'Newcomers Cup', need: 2, about: 'Three heats under the lights. First over the line goes through.', heats: [['cup1', 2, 1.6], ['cup2', 1, 1.5], ['cup1', 0, 1.38]] },
+  { id: 'club', name: 'Club Masters', need: 4, about: 'Bigger gaps and riders who make fewer mistakes.', heats: [['cup2', 2, 1.36], ['cup3', 1, 1.34], ['cup4', 0, 1.30]] },
+  { id: 'pro', name: 'Pro Invitational', need: 7, about: 'No room for a second try at anything.', heats: [['cup4', 2, 1.24], ['cup3', 1, 1.22], ['cup5', 0, 1.20]] },
+  { id: 'grand', name: 'Grand Final', need: 10, about: 'All three at their best.', heats: [['cup3', 2, 1.13], ['cup4', 1, 1.10], ['cup5', 0, 1.06]] },
+];
+/** Slows a recorded run to k times its length. Flights keep nearly their own speed, so nobody floats. */
+export function paced(run, k) {
+  const L = run.rec, n = L.length, fly = L.map((r) => (r[3] < 0.02 && r[4] < 0.02 ? 1 : 0)), air = fly.reduce((s, v) => s + v, 0), fa = 1 + (k - 1) * 0.3, g = Math.max(1, (n * k - air * fa) / Math.max(1, n - air)), raw = fly.map((v) => (v ? fa : g)), at = [0];
+  for (let i = 0; i < n; i++) { let s = 0, w = 0; for (let j = -8; j <= 8; j++) if (raw[i + j] !== undefined) { const q = 9 - Math.abs(j); s += raw[i + j] * q; w += q; } at.push(at[i] + 0.05 * s / w); }
+  const o = []; for (let t = 0, i = 0; t < at[n - 1]; t += 0.05) { while (i < n - 2 && at[i + 1] < t) i++; const u = Math.min(1, (t - at[i]) / (at[i + 1] - at[i])), a = L[i], b = L[i + 1]; o.push(a.map((v, c) => v + (b[c] - v) * u)); } return { t: at[n - 1], rec: o };
+}

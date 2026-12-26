@@ -11,9 +11,11 @@ export const PLACES = {
     look: { ground: ['snow0', 'snow1', 'snow2', 'snow3'], theme: 1, files: ['rock.glb', 'misc.glb', 'wild.glb', 'tree.glb'], texOf, plants, reach, noGrass: true, stones: 0.35 } },
   lake: { name: 'Solvik Lake', board: 'SOLVIK LAKE OPEN', about: 'Meadows and forest along the water', dir: 'world/lake/', dust: [0.13, 0.085, 0.050], tint: [0.62, 0.70, 0.72], clod: 0x3a2517,
     look: { ground: ['green0', 'green1', 'green2', 'green3'], theme: 2, files: ['rock.glb', 'misc.glb', 'wild.glb', 'tree.glb'], texOf, plants, reach, noGrass: true, stones: 0.5, water: 0 } },
+  arena: { name: 'Dustline Arena', board: 'CUP NIGHT', about: 'Forty thousand seats, two lanes, one winner', dir: 'world/arena/', arena: true, dust: [0.30, 0.19, 0.12], look: { bare: true, soil: [0.50, 0.47, 0.47], noGrass: true, files: ['rock.glb', 'misc.glb'] } },
 };
 
 Object.assign(TIMES, {
+  stadium: { ...TIMES.night, ground: [0.10, 0.075, 0.05], sun: [1.0, 0.97, 0.92], heat: 0, env: 1.7, exposure: 0.72, air: { den: 0.0045, top: 16, far: 120, sun: [0, 0, 0], amb: [0.030, 0.036, 0.055] } },
   alpgold: { ...TIMES.golden, ground: [0.50, 0.50, 0.58], fx: [0.52, 0.52, 0.60], heat: 0, sunI: 9.5, env: 1.05, exposure: 0.60, haze: [0.42, 0.52, 0.74], hazeSun: [1.75, 1.12, 0.66], fog: 0.00016, air: { den: 0.0035, top: 12, far: 110, sun: [2.2, 1.45, 0.85], amb: [0.22, 0.26, 0.36] } },
   alpnoon: { base: 'noon', sunU: 0.6005, ground: [0.70, 0.76, 0.86], fx: [0.60, 0.66, 0.78], shaft: [0.4, 0.4, 0.4], warm: 0, heat: 0,
     sky: 'sky_clear', sun: [1.0, 0.95, 0.88], sunI: 7.2, env: 0.80, skyGain: 0.85, sat: 1.3, exposure: 0.58, haze: [0.58, 0.72, 0.95], hazeSun: [0.98, 0.98, 0.98], fog: 0.00011, disc: [40, 38, 34] },

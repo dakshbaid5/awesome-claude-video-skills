@@ -5,6 +5,8 @@ import { A, U, TIMES, patch, shareTexture as texture, rng, clamp, lerp, smooth }
 import { World } from '../world.js';
 import { Field } from '../field.js';
 import { plantTrees, pourLake, sowGrass } from './nature.js';
+import { LANE, arenaLamps, buildArena } from './arena.js';
+import { ARENA } from './courses.js';
 import { dirtU } from '../bike.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -27,14 +29,15 @@ export class TrialsField extends Field {
 }
 
 /** Cuts the courses into the height map and refreshes everything baked from it. Runs before any of it reaches the graphics card. */
-export function carve(field, courses) {
+export function carve(field, courses, again = false) {
+  if (!again) { field.lines = {}; for (const c of courses) field.lines[lineOf(c)] = c; field.base = { near: field.near.slice(), M: U.uMaps.value.image.data.slice(), AO: U.uAO.value.image.data.slice() }; }
   Object.setPrototypeOf(field, TrialsField.prototype); field.live = []; const { near, N, info } = field, old = near.slice(), M = U.uMaps.value.image, AO = U.uAO.value.image, noise = (x, z) => Math.sin(x * 1.7 + Math.sin(z * 1.1) * 1.3) * Math.sin(z * 1.9 + Math.sin(x * 0.8)) * 0.5 + Math.sin(x * 4.1 + z * 2.3) * Math.sin(z * 3.7 - x * 1.9) * 0.3;
   field.ramps = []; info.ramps = []; info.jumps = []; const each = (c, q0, q1, fn, cell = 0.5, W = N) => { const P = [[c.s0 - 12, q0], [c.s0 - 12, q1], [c.end + 42, q0], [c.end + 42, q1]].map(([s, q]) => c.world(s, q)), X = P.map((p) => p[0]), Z = P.map((p) => p[2]), g = (v) => clamp(Math.floor((v + 512) / cell), 0, W - 1); for (let j = g(Math.min(...Z)); j <= g(Math.max(...Z)); j++) for (let i = g(Math.min(...X)); i <= g(Math.max(...X)); i++) { const x = (i + 0.5) * cell - 512, z = (j + 0.5) * cell - 512, [s, q] = c.local(x, z); if (s < c.s0 - 12 || s > c.end + 42 || q < q0 || q > q1) continue; fn(j * W + i, s, q, x, z); } };
   for (const c of courses) {
-    const y0 = c.at[3], sl = c.slope; let bias = 0;
+    const y0 = c.at[3], sl = c.slope, two = c.wide || 0;
     each(c, -38, 24, (k, s, q, x, z) => {
-      const b = sl * s, d = c.profile(s) - b, up = Math.max(0, d), dn = Math.min(0, d), a = Math.abs(q), n = noise(x, z);
-      const wM = 1 - smooth(2.5, 4.2 + up * 1.7 + n * 0.5, a), wP = q > 0 ? 1 - smooth(4.4 + n * 0.5, 6.2 - dn * 0.35 + n * 0.8, q) : 1 - smooth(9 + n, 13 - dn * 1.2 + n, -q), y = y0 + b + up * wM + dn * wP + (a > 2.6 ? n * 0.10 * smooth(2.6, 5, a) : 0);
+      const b = sl * s, d = c.profile(s) - b, up = Math.max(0, d), dn = Math.min(0, d), a = q > 0 ? Math.max(0, q - two) : -q, n = noise(x, z);
+      const wM = 1 - smooth(2.5, 4.2 + up * 1.7 + n * 0.5, a), wP = q > 0 ? 1 - smooth(4.4 + n * 0.5, 6.2 - dn * 0.35 + n * 0.8, q - two) : 1 - smooth(9 + n, 13 - dn * 1.2 + n, -q), y = y0 + b + up * wM + dn * wP + (a > 2.6 ? n * 0.10 * smooth(2.6, 5, a) : 0);
       const e = Math.min(smooth(c.s0 - 12, c.s0 - 1, s), 1 - smooth(c.end + 28, c.end + 42, s)), f = (q > 0 ? 1 - smooth(9.5, 22, q) : 1 - smooth(24, 38, -q)) * e; near[k] = lerp(old[k], y, f);
       const t = (1 - smooth(2.3 + n * 0.35, 3.9 + n * 0.5, a)) * smooth(c.s0 - 6, c.s0, s) * (1 - smooth(c.end + 20, c.end + 30, s)), v = Math.max(M.data[k * 4] * (a > 6 ? 1 : 0), Math.round(255 * t * (1 - smooth(-1.5, -3.5, d) * 0.7))); M.data[k * 4] = v; field.track[k] = v; }, 0.5);
   }
@@ -47,13 +50,21 @@ export function carve(field, courses) {
     const W = AO.width, cs = 1024 / W; each(c, -30, 16, (k, s, q, x, z) => { const y = field.terrain(x, z) + 0.05; AO.data[k * 4] = Math.round(255 * ao(x, z, y)); AO.data[k * 4 + 1] = Math.round(255 * lit(x, z, y, sun[0], 0.05)); AO.data[k * 4 + 2] = Math.round(255 * lit(x, z, y, sun[1], 0.08)); }, cs, W);
   }
   U.uMaps.value.needsUpdate = U.uAO.value.needsUpdate = true;
+  info.track = Object.values(field.lines).flatMap(trackOf); if (again) return;
   // clear rocks and plants out of the corridors, set the rest back on the ground
   const at = (x, z) => { for (const c of courses) { const [s, q] = c.local(x, z); if (s > c.s0 - 14 && s < c.end + 40 && q > -34 && q < 26) return q; } return null; }, big = /boulder|cliff|quiver|searsia|moss|trunk|stump|sap/;
   const y1 = (h, x, z) => { const i = clamp(Math.round((x + 512) * 2 - 0.5), 0, N - 1), j = clamp(Math.round((z + 512) * 2 - 0.5), 0, N - 1); return h[j * N + i]; }, sizeOf = (n, s) => ({ c: 9, b: 2, q: 1, m: 1.6, t: 2.5 }[n[0]] || 1) * s;
   for (const n in info.inst) info.inst[n] = info.inst[n].filter((p) => { const q = at(p[0], p[2]); if (q === null) return true; const r = big.test(n) ? sizeOf(n, p[3]) : 0.6; if (q - r < (big.test(n) ? 11 : 4.8) && q + r > (big.test(n) ? -34 : -26)) return false; p[1] += y1(near, p[0], p[2]) - y1(old, p[0], p[2]); return true; });
   info.solid = info.solid.filter((s) => { const q = at(s[0], s[1]); return q === null || q > 11 + s[2]; }); field.buckets = new Map(); for (const s of info.solid) field.addSolid(s[0], s[1], s[2], s[3]);
-  // the riding lines, for ruts, scrub and grass
-  info.track = courses.flatMap((c) => { const o = []; for (let s = c.s0 + 6; s < c.end + 26; s += 2) { const p = c.world(s); o.push([p[0], p[2]]); } return o; });
+}
+
+export const lineOf = (c) => c.at[0] + ' ' + c.at[1];
+const trackOf = (c) => { const o = []; for (let s = c.s0 + 6; s < c.end + 26; s += 2) { const p = c.world(s); o.push([p[0], p[2]]); } return o; }; // the riding line, for ruts, scrub and grass
+/** Fills one line of the place in again and digs another course along it. */
+function recarve(field, c) {
+  const N = field.N, B = field.base, M = U.uMaps.value.image, AO = U.uAO.value.image, W = AO.width, back = (n, q0, q1, fn) => { const P = [[-52, q0], [-52, q1], [560, q0], [560, q1]].map(([s, q]) => c.world(s, q)), X = P.map((p) => p[0]), Z = P.map((p) => p[2]), g = (v) => clamp(Math.floor((v + 512) * n / 1024), 0, n - 1); for (let j = g(Math.min(...Z)); j <= g(Math.max(...Z)); j++) for (let i = g(Math.min(...X)); i <= g(Math.max(...X)); i++) { const [s, q] = c.local((i + 0.5) * 1024 / n - 512, (j + 0.5) * 1024 / n - 512); if (s > -52 && s < 560 && q > q0 && q < q1) fn(j * n + i); } };
+  back(N, -39, 25, (k) => { field.near[k] = B.near[k]; for (let i = 0; i < 3; i++) M.data[k * 4 + i] = B.M[k * 4 + i]; field.track[k] = B.M[k * 4]; }); back(W, -39, 25, (k) => { for (let i = 0; i < 3; i++) AO.data[k * 4 + i] = B.AO[k * 4 + i]; });
+  field.lines[lineOf(c)] = c; carve(field, [c], true);
 }
 
 // ------------------------------------------------------------------ everything built
@@ -63,15 +74,15 @@ export class TrialsWorld extends World {
   /** Trees, grass and water where the place has them. */
   async extras() { if (!this.look.theme) return; const n = this.tier.grass; await plantTrees(this, this.site.dir); if (this.look.theme === 2 && n) this.meadow = sowGrass(this, { count: Math.round(n * (this.tier.fine ? 34 : 20)), size: this.tier.fine ? 58 : 44 }); }
   onTime(T) { (this.sunC ||= { value: V() }).value.set(...T.sun).multiplyScalar(T.sunI); if (this.look.water !== undefined && !this.lake) this.lake = pourLake(this, this.look.water); }
-  update(cam, focus, time) { super.update(cam, focus, time); if (this.meadow) this.meadow.at.value.set(focus.x + (cam.position.x - focus.x) * 0.3, focus.z + (cam.position.z - focus.z) * 0.3); }
+  update(cam, focus, time) { super.update(cam, focus, time); if (this.led) this.led.offset.x = (time * 0.012) % 1; if (this.meadow) this.meadow.at.value.set(focus.x + (cam.position.x - focus.x) * 0.3, focus.z + (cam.position.z - focus.z) * 0.3); }
   /** Frees everything this place put on the graphics card. */
   dispose() {
     this.scene.remove(this.root); const G = new Set(), M = new Set(); this.root.traverse((m) => { if (m.geometry) G.add(m.geometry); for (const a of [].concat(m.material || [])) M.add(a); if (m.isInstancedMesh) m.dispose(); if (m.isLight && m.shadow) m.shadow.dispose && m.shadow.dispose(); }); for (const g of G) g.dispose(); for (const m of M) m.dispose();
     const gl = this.renderer.getContext(); for (const k of ['tGroundD', 'tGroundN']) { const t = this.tu[k].value; t.sourceTexture ? gl.deleteTexture(t.sourceTexture) : t.dispose(); } for (const k of ['uHNear', 'uHFar', 'uSNear', 'uSFar', 'uRut']) this.tu[k].value.dispose(); for (const k in this.envs) this.envs[k].dispose(); if (this.sRT) { this.sRT.depthTexture.dispose(); this.sRT.dispose(); } if (U.uFlood.value) U.uFlood.value.dispose(); U.uFlood.value = null; U.uVS.value = U.uVS.none; this.scene.environment = null;
   }
-  scrub() { if (this.look.theme) return {}; const o = super.scrub(); for (const n in o) o[n] = o[n].filter((p) => !this.courses.some((c) => { const [s, q] = c.local(p[0], p[2]); return s > c.s0 - 10 && s < c.end + 34 && q > -25 && q < 7; })); return o; }
+  scrub() { if (this.look.theme || this.look.bare) return {}; const o = super.scrub(); for (const n in o) o[n] = o[n].filter((p) => !this.courses.some((c) => { const [s, q] = c.local(p[0], p[2]); return s > c.s0 - 10 && s < c.end + 34 && q > -25 && q < 7; })); return o; }
   floodPlan() {
-    if (this.floods) return this.floods; const L = this.floods = []; for (const c of this.courses) if (TIMES[c.time].base === 'night') for (let s = c.s0 + 12, i = 0; s < c.end + 22; s += 15, i++) { const p = c.world(s, 8.6), t = c.world(s + 1.5, -0.6); L.push({ x: p[0], z: p[2], y: this.field.terrain(p[0], p[2]), h: 10.1, tx: t[0], tz: t[2], k: 0.55, c }); if (i % 2) { const a = c.world(s + 7, -25), b = c.world(s + 5, 2); L.push({ x: a[0], z: a[2], y: this.field.terrain(a[0], a[2]), h: 11, tx: b[0], tz: b[2], k: 0.42, c, front: true }); } }
+    if (this.floods) return this.floods; if (this.site.arena) return (this.floods = arenaLamps(ARENA)); const L = this.floods = []; for (const c of this.courses) if (TIMES[c.time].base === 'night') for (let s = c.s0 + 12, i = 0; s < c.end + 22; s += 15, i++) { const p = c.world(s, 8.6), t = c.world(s + 1.5, -0.6); L.push({ x: p[0], z: p[2], y: this.field.terrain(p[0], p[2]), h: 10.1, tx: t[0], tz: t[2], k: 0.55, c }); if (i % 2) { const a = c.world(s + 7, -25), b = c.world(s + 5, 2); L.push({ x: a[0], z: a[2], y: this.field.terrain(a[0], a[2]), h: 11, tx: b[0], tz: b[2], k: 0.42, c, front: true }); } }
     return L;
   }
   /** Long shadows of everything built, for the course being ridden. */
@@ -83,6 +94,16 @@ export class TrialsWorld extends World {
     const R = this.renderer, old = this.scene.overrideMaterial, sh = R.shadowMap.autoUpdate; U.uVOn.value = 0; this.scene.overrideMaterial = this.sMat; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.sRT); R.clear(); R.render(this.scene, cam); R.setRenderTarget(null); this.scene.overrideMaterial = old; R.shadowMap.autoUpdate = sh;
     U.uVS.value = this.sRT.depthTexture; U.uVM.value.makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); U.uVOn.value = 1;
   }
+  /** Makes room for a course that was not there when the place was built: the stadium's, or one from the track editor. */
+  async adopt(c) {
+    const F = this.field, k = lineOf(c), o = F.lines[k]; if (o === c) return; const u = this.tu; if (o) { const g = this.groups[o.id]; if (g) { this.root.remove(g); g.traverse((m) => { if (m.geometry && !m.userData.shared) m.geometry.dispose(); }); delete this.groups[o.id]; delete this.flags[o.id]; } }
+    recarve(F, c); u.uHNear.value.needsUpdate = true; const s = this.slopes(); u.uSNear.value.dispose(); u.uSNear.value = s; u.uRut.value.dispose(); u.uRut.value = this.lanes(); this.last.set(1e9, 0, 0);
+    this.props = []; this.vputs = []; const G = this.groups[c.id] = new THREE.Group(); G.applyMatrix4(frameOf(c)); this.root.add(G); this.buildLine(c); const inv = frameOf(c).invert();
+    const lone = (geo, mat, p, yaw, s) => { const m = new THREE.InstancedMesh(geo, mat, 1); m.setMatrixAt(0, inv.clone().multiply(new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(s, s, s)))); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.layers.enable(1); m.userData.shared = true; G.add(m); };
+    for (const [n, p, s, yaw] of this.props) lone((this.geo[`${n}_1`] || this.geo[`${n}_0`])[0].geo, await this.matFor(n), p, yaw, s);
+    for (const [, n, s, q, y] of this.vputs) lone(this.venueGeo[`${n}_0`][0].geo, await this.venueMat(n), c.world(s, q, y), c.at[2], 1);
+    if (c.wide) { const B = new THREE.Group(); B.position.x = LANE; for (const m of [...G.children]) { const e = m.clone(); e.userData.shared = true; B.add(e); } G.add(B); }
+  }
   setCourse(c) { this.cur = c; this.field.setCourse(c); this.last.set(1e9, 0, 0); this.lastCell = null; }
 
   async buildCourse() {
@@ -92,7 +113,7 @@ export class TrialsWorld extends World {
     this.M = { deck: pbr(wood, { color: new THREE.Color(1.75, 1.5, 1.22), roughness: 0.95 }), steel: pbr(metal, { color: new THREE.Color(1.1, 1.15, 1.22), metalness: 0.45, roughness: 0.8 }), rust: pbr(rust, { color: 0x8c7d74, metalness: 0.35 }), frame: plain(0x0c2f9e, { metalness: 0.2, roughness: 0.42 }), red: plain(0xa8160c, { metalness: 0.15, roughness: 0.45 }), yellow: plain(0xc6ee10), black: plain(0x101114, { roughness: 0.6 }), rubber: plain(0x17171a, { roughness: 0.86 }), white: plain(0xe9e7df, { roughness: 0.6 }),
       concrete: patch(new THREE.MeshStandardMaterial({ color: 0xa79f94, roughness: 0.92, vertexColors: true }), { baked: 'object', bakedOffset: 0.6, key: 'concrete', fMap: '#include <map_fragment>\n { vec3 p = vWP * 3.0; float n = fract(sin(dot(floor(p * 9.0), vec3(12.9, 78.2, 37.7))) * 43758.5), m = sin(p.x * 1.3 + sin(p.z * 0.9)) * sin(p.y * 1.7 + p.z) * 0.5 + 0.5; diffuseColor.rgb *= 0.80 + 0.12 * n + 0.20 * m; }' }) };
     this.props = []; this.groups = {}; this.vputs = []; for (const c of this.courses) { this.groups[c.id] = new THREE.Group(); this.groups[c.id].applyMatrix4(frameOf(c)); this.root.add(this.groups[c.id]); this.buildLine(c); }
-    this.pendingProps = async () => { await this.buildProps(); this.place = (v) => this.dress(v); await this.buildVenue(); };
+    this.pendingProps = async () => { if (this.site.arena) { this.place = (v) => { this.venue = v; }; await this.buildVenue(); const v = this.venue; await buildArena(this, ARENA, { people: Object.keys(v.info).filter((n) => /^person/.test(n)), seats: v.seats, cheer: v.cheer, stand: v.stand, geo: this.venueGeo }); return; } await this.buildProps(); this.place = (v) => this.dress(v); await this.buildVenue(); };
   }
   /** Geometry collector working in course coordinates: x = left, y = up, z = along. */
   kit(group) {
@@ -162,7 +183,7 @@ export class TrialsWorld extends World {
     for (const [s, m] of [[3, S.start], [c.end, S.end]]) { const y = c.profile(s); for (const q of [2.7, 3.5]) for (const o of [-0.6, 0.6]) tube('steel', [q, y - 0.4, s + o], [q, y + 5.2, s + o], 0.035); for (let h = 0.2; h < 5; h += 0.8) { tube('steel', [2.7, y + h, s - 0.6], [2.7, y + h + 0.8, s + 0.6], 0.018); tube('steel', [3.5, y + h, s - 0.6], [2.7, y + h + 0.8, s - 0.6], 0.018); tube('steel', [3.5, y + h, s + 0.6], [2.7, y + h + 0.8, s + 0.6], 0.018); } plane(m, 1.15, 4.6, 2.62, y + 2.75, s);
       for (const q of [-2.2, 3.1]) tube('steel', [q, y + (q < 0 ? -0.3 : 5), s], [q, y + 5.2, s], 0.05); tube('steel', [-2.2, y + 5.2, s], [3.1, y + 5.2, s], 0.05); tube('steel', [-2.2, y + 4.85, s], [3.1, y + 4.85, s], 0.03); for (let q = -2.2; q < 3; q += 0.5) tube('steel', [q, y + 4.85, s], [q + 0.25, y + 5.2, s], 0.014); box(m === S.end ? 'yellow' : 'frame', 4.4, 0.02, 0.28, 0, y + 0.012, s, [-c.slopeAt(s), 0, 0]); }
     this.flags[c.id] = c.cps.map((s, i) => { if (!i) return null; const y = g(s), hi = y - c.profile(s) > 0.4, q = hi ? 1.38 : 2.35; for (const o of [-1, 1]) tube('steel', [o * q, y - 0.4, s], [o * q, y + (o > 0 ? 3.9 : 0.9), s], 0.028); const m = plane(S.cp[0], 0.95, 2.5, q + 0.02, y + 2.55, s + 0.49, 10); m.geometry.translate(0.0, 0, 0); m.rotation.y = -Math.PI / 2; const lamps = []; for (const o of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 1.6, 0.3) })); l.position.set(o * q, y + (o > 0 ? 3.95 : 0.95), s); G.add(l); lamps.push(l); } return { m, lamps, s }; });
-    let k = 0; for (let s = 9; s < c.end + 14; s += 6.6) { if (c.kill.some((a) => a[1] - a[0] < 30 && s > a[0] - 4.5 && s < a[1] + 4.5) || Math.abs(c.profile(s) - c.slope * s) > 0.6 || Math.abs(c.profile(s + 3) - c.profile(s - 3)) > 0.9 || c.cps.some((x) => Math.abs(x - s) < 2.6)) continue; const y = Math.min(c.profile(s - 3), c.profile(s + 3)); if (R1(s, c.end) < 0.3) continue; plane(S.long[k++ % 3], 6.2, 0.78, 4.9, y + 0.62, s, 1); for (const o of [-3.1, 0, 3.1]) tube('steel', [4.95, y - 0.4, s + o], [4.95, y + 1.05, s + o], 0.022); }
+    let k = 0; if (!c.wide) for (let s = 9; s < c.end + 14; s += 6.6) { if (c.kill.some((a) => a[1] - a[0] < 30 && s > a[0] - 4.5 && s < a[1] + 4.5) || Math.abs(c.profile(s) - c.slope * s) > 0.6 || Math.abs(c.profile(s + 3) - c.profile(s - 3)) > 0.9 || c.cps.some((x) => Math.abs(x - s) < 2.6)) continue; const y = Math.min(c.profile(s - 3), c.profile(s + 3)); if (R1(s, c.end) < 0.3) continue; plane(S.long[k++ % 3], 6.2, 0.78, 4.9, y + 0.62, s, 1); for (const o of [-3.1, 0, 3.1]) tube('steel', [4.95, y - 0.4, s + o], [4.95, y + 1.05, s + o], 0.022); }
   }
   flagState(c, n) { const S = this.signs; (this.flags[c.id] || []).forEach((f, i) => { if (!f) return; const on = i <= n; f.m.material = S.cp[on ? 1 : 0]; for (const l of f.lamps) on ? l.material.color.setRGB(2.2, 6, 0.2) : l.material.color.setRGB(9, 1.6, 0.3); }); }
   async buildProps() {

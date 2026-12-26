@@ -61,7 +61,7 @@ const T_VMAIN = /* glsl */`
   transformed = vec3(wp.x, h - position.y * uCell * 1.5, wp.y); }
 `;
 const T_FHEAD = /* glsl */`
-uniform highp sampler2D uRut; uniform float uFine;
+uniform highp sampler2D uRut; uniform float uFine; uniform vec3 uSoil;
 uniform sampler2D uSNear, uSFar, uFarMaps;
 // sand, stony, dirt and cliff share two array textures: Direct3D allows a shader only 16 textures
 uniform highp sampler2DArray tGroundD, tGroundN;
@@ -101,7 +101,7 @@ void ground(out vec3 alb){
   vec3 k = mix(texture(tGroundD, vec3(wp.xy / 7.0, 3.0)).rgb, texture(tGroundD, vec3(wp.zy / 7.0, 3.0)).rgb, step(abs(N.z), abs(N.x)));
   alb = mix(c, k, cl)
 #if THEME == 0
- * mix(vec3(1.10, 0.86, 0.72), vec3(1.20, 1.10, 0.98), n1)
+ * mix(vec3(1.10, 0.86, 0.72), vec3(1.20, 1.10, 0.98), n1) * uSoil
 #endif
  ; tNor = N; gR = 0.8; gN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
 }
@@ -165,7 +165,7 @@ void ground(out vec3 alb){
 #elif THEME == 2
   vec3 red = vec3(0.78, 0.86, 0.66), pale = vec3(1.16, 1.12, 0.84);
 #else
-  vec3 red = vec3(1.10, 0.86, 0.72), pale = vec3(1.20, 1.10, 0.98);
+  vec3 red = vec3(1.10, 0.86, 0.72) * uSoil, pale = vec3(1.20, 1.10, 0.98) * uSoil;
 #endif
   alb *= mix(red, pale, smoothstep(0.25, 0.8, big * 0.6 + n1 * 0.4)) 
 #if THEME == 1
@@ -248,7 +248,7 @@ export class World {
       uHFar: { value: dataTex(f.far, 1024, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter) },
       uSNear: { value: slopeTex(f.near, 2048, 0.5) }, uSFar: { value: slopeTex(f.far, 1024, 8) },
     };
-    u.uRut = { value: this.lanes() }; U.uFine.value = t.fine ? 1 : 0;
+    u.uRut = { value: this.lanes() }; u.uSoil = { value: new THREE.Vector3(...(this.look.soil || [1, 1, 1])) }; U.uFine.value = t.fine ? 1 : 0;
     for (const [c, j] of [['D', 0], ['N', 1]]) { const T = layers(this.renderer, maps[j].width, c === 'D', o.aniso); names.forEach((n, i) => T.put(i, maps[i * 2 + j])); T.done(); u['tGround' + c] = { value: T.tex }; }
     const half = t.tex === '1k' ? 64 : 96, levels = t.tex === '1k' ? 9 : 8; this.rings = []; this.half = half;
     const g0 = ringGeometry(half, 0), g1 = ringGeometry(half, half / 2 - 1);
@@ -269,13 +269,14 @@ export class World {
     await Promise.all([this.buildInstances(), this.buildCourse(), this.extras && this.extras()]);
     this.buildSky();
   }
+  slopes() { return slopeTex(this.field.near, 2048, 0.5); }
   /** Lateral offset and distance along the riding line, one metre per texel: drives tyre ruts. */
   lanes() {
     const N = 1024, o = new Float32Array(N * N * 2), best = new Float32Array(N * N).fill(1e9); for (let i = 0; i < N * N; i++) o[i * 2] = 99;
     const T = this.field.info.track; let s = 0;
     for (let k = 0; k < T.length; k++) { const a = T[k], b = T[(k + 1) % T.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L > 6 || L < 1e-3) { s += L; continue; } const R = 9, x0 = Math.floor(Math.min(a[0], b[0]) - R + 511.5), x1 = Math.ceil(Math.max(a[0], b[0]) + R + 511.5), z0 = Math.floor(Math.min(a[1], b[1]) - R + 511.5), z1 = Math.ceil(Math.max(a[1], b[1]) + R + 511.5);
       for (let j = Math.max(0, z0); j <= Math.min(N - 1, z1); j++) for (let i = Math.max(0, x0); i <= Math.min(N - 1, x1); i++) { const px = i - 511.5 - a[0], pz = j - 511.5 - a[1], t = clamp((px * dx + pz * dz) / (L * L), 0, 1), ex = px - dx * t, ez = pz - dz * t, d = Math.hypot(ex, ez), c = j * N + i; if (d < best[c]) { best[c] = d; o[c * 2] = (px * dz - pz * dx) / L; o[c * 2 + 1] = s + t * L; } } s += L; }
-    if (!this.look.theme) for (let j = 460; j < 560; j++) for (let i = 420; i < 600; i++) { const x = i - 511.5, z = j - 511.5; if (Math.abs(x + 5) > 78 || Math.abs(z - 8) > 34 && z < -44) continue; let l = 99; for (const q of [-34, -8, 40]) if (Math.abs(z - q) < Math.abs(l)) l = z - q; const c = j * N + i; if (Math.abs(l) < 7 && best[c] > 7) { o[c * 2] = l; o[c * 2 + 1] = 3000 + x + (Math.abs(z + 34) < 8 ? 0 : z > 20 ? 700 : 350); } }
+    if (!this.look.theme && !this.look.bare) for (let j = 460; j < 560; j++) for (let i = 420; i < 600; i++) { const x = i - 511.5, z = j - 511.5; if (Math.abs(x + 5) > 78 || Math.abs(z - 8) > 34 && z < -44) continue; let l = 99; for (const q of [-34, -8, 40]) if (Math.abs(z - q) < Math.abs(l)) l = z - q; const c = j * N + i; if (Math.abs(l) < 7 && best[c] > 7) { o[c * 2] = l; o[c * 2 + 1] = 3000 + x + (Math.abs(z + 34) < 8 ? 0 : z > 20 ? 700 : 350); } }
     return dataTex(o, N, THREE.RGFormat, THREE.FloatType, THREE.NearestFilter);
   }
   /** Falls back to a plain ground when the driver refuses the full shader. */
@@ -448,7 +449,7 @@ export class World {
         const mk = (g, c) => { const me = new THREE.InstancedMesh(g, mat, c); me.frustumCulled = false; me.castShadow = cast; me.receiveShadow = true; me.count = 0; this.root.add(me); return me; };
         this.scatter.push({ near: mk(gs[0].geo, cap), far: g1 ? mk(g1[0].geo, cap) : null, cap, r, smin, smax, tn, seed: this.scatter.length * 7919 + 13 }); }
     };
-    const G = this.tier.grass;
+    const G = this.look.bare ? 0 : this.tier.grass;
     if (G) await Promise.all([
       this.look.noGrass ? 0 : sc(['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], 'grass', G, 46, 0.8, 1.7, false),
       sc(['stone_a', 'stone_b', 'stone_c', 'stone_d', 'stone_e'], 'stone', G * 0.8 * (this.look.stones ?? 1), 40, 0.5, 1.6, true),
@@ -631,7 +632,7 @@ export class World {
         fHead: `${per ? 'varying vec2 vWho; varying float vTall;' : box ? 'varying vec2 vWho; varying vec3 vObj; varying float vSide; uniform sampler2D tDecal;' : ''} uniform sampler2D tNR, tMM; vec3 pbrT(){ return texture2D(tNR, vMapUv).rgb; } mat3 cotan(vec3 N, vec3 p, vec2 uv){ vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, N), f = cross(N, a); vec3 T = e * c.x + f * d.x, B = e * c.y + f * d.y; float i = inversesqrt(max(max(dot(T,T), dot(B,B)), 1e-12)); return mat3(T * i, B * i, N); }`,
         fRough: per ? 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b * 0.4 + 0.6, 0.70, 1.0);' : 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
         fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
-    this.folk = new Set(); for (const n in sets) for (const q of sets[n]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.folk.add((Math.round(q.x / 2) + a) * 4099 + Math.round(q.z / 2) + b);
+    this.venueMat = matOf; this.venueGeo = v; this.folk = new Set(); for (const n in sets) for (const q of sets[n]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.folk.add((Math.round(q.x / 2) + a) * 4099 + Math.round(q.z / 2) + b);
     { const P = []; for (const n in sets) if (/^person/.test(n)) for (const q of sets[n]) if (R() < 0.4) P.push(q.x + Math.sin(q.yaw) * 0.32, q.y + (seats.includes(n) ? 1.0 : 1.55), q.z + Math.cos(q.yaw) * 0.32, R()); if (P.length) this.buildFlashes(P); }
     for (const n in sets) {
       const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), keep = per ? this.tier.crowd || 1 : 1, size = L[0].boundingSphere.radius;

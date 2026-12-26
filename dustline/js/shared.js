@@ -20,7 +20,7 @@ export const TIERS = {
   ultra:  { fine: true, tex: '4k', shadow: 4096, dpr: 2,   ao: true,  msaa: 4, plants: 1,    lod: 1.35, grass: 3600, blur: true },
 };
 
-const vs0 = new THREE.DepthTexture(1, 1); vs0.compareFunction = THREE.LessEqualCompare;
+const vs0 = new THREE.DepthTexture(1, 1); vs0.compareFunction = THREE.LessEqualCompare; vs0.minFilter = vs0.magFilter = THREE.LinearFilter; vs0.needsUpdate = true;
 export const TIMES = {
   golden: { base: 'golden', sunU: 0.59985, ground: [0.34, 0.17, 0.085], fx: [0.30, 0.26, 0.26], shaft: [1.5, 1.05, 0.62], warm: 1, heat: 0.0003, air: { den: 0.0030, top: 9, far: 90, sun: [2.6, 1.8, 1.05], amb: [0.22, 0.20, 0.20] },
     sky: 'sky_golden', el: 14, sun: [1.0, 0.75, 0.48], sunI: 10.5, env: 0.92, skyGain: 0.80, exposure: 0.80,
