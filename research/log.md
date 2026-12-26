@@ -18,3 +18,8 @@ Method: public YouTube search pages + RSS feeds, rate-limited. vidIQ not used af
   - Earliest hits seen ~2 weeks old (Born As Them 1.6M). Fast copying; possible short-lived wave.
   - IP: folklore = public domain. SCP text CC BY-SA (attribution + share-alike). Siren Head / film characters = owned, avoid.
 - Countryballs still good (Signal & Nonsense 1.5M) but the one plot "Nobody came... except ONE country" is cloned everywhere = the exact repetition YouTube penalises.
+## Round 3 (21:10 UTC)
+- Famous monsters win, obscure ones flop (Churel best 5.6K; Aswang/Banshee mostly <6K). Demand follows recognition.
+- Localisation works: PT Hachishakusama 438K, FR 112K-326K. No Hindi versions found: gap OR no demand, unproven.
+- Correction: Hachishakusama (2ch, 2008) and Kunekune (~2001) are anonymous internet posts, not clearly public domain. Teke Teke, Kuchisake-onna, El Silbon, La Llorona, Medusa are traditional.
+- track.py snapshots contender niches ~45 min apart for real views/hour.
