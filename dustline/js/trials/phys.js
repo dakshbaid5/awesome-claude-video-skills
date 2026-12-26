@@ -107,7 +107,7 @@ export class TBike {
     this.lean = 0; this.cr = 0; this.crouch = 0; this.mass(); this.reset(0, 0);
   }
   reset(x, y) {
-    Object.assign(this, { lean: 0, cr: 0, crouch: 0, crashed: false, why: '', air: 0, since: 0, stretch: 0, loop: 0, turn: 0, stuck: 0, impact: 0, slip: 0, rpm: 1800, gear: 1, wheelie: 0, thr: 0, load: 0 }); this.events = [];
+    Object.assign(this, { lean: 0, cr: 0, crouch: 0, crashed: false, why: '', air: 0, since: 0, stretch: 0, loop: 0, turn: 0, stuck: 0, impact: 0, slip: 0, rpm: 1800, gear: 1, wheelie: 0, thr: 0, press: 0 }); this.events = [];
     const a = this.sim.c.slopeAt(x); this.b.setTransform(Vec2(x, y + 0.02), a); const c = Math.cos(a), s = Math.sin(a); for (const q of [this.F, this.R]) { const [hx, hy] = q.s.hub; q.b.setTransform(Vec2(x + hx * c - hy * s, y + 0.02 + hx * s + hy * c), 0); q.c = q.s.sag; q.cd = 0; q.on = true; }
     for (const b of [this.b, this.F.b, this.R.b]) { b.setLinearVelocity(Vec2(0, 0)); b.setAngularVelocity(0); } this.mask(false); this.mass();
   }
@@ -144,9 +144,9 @@ export class TBike {
     if (on && !lean && !dead) B.applyTorque(-w * this.I * 0.9, true);
     // hop: crouch, then jump the bike off the ground
     // weight held back loads the springs; throwing it forward springs the bike off the ground, on its own or on top of a hop
-    const snap = lean > 0.3 && this.load > 0.25 && this.lean < 0.35 && !dead; if (this.R.on && this.lean < -0.45 && !dead) this.load = Math.min(1, (this.load || 0) + 2.4 * h); else if (!snap) this.load = Math.max(0, (this.load || 0) - 3.2 * h);
-    if (snap && !inp.hop && this.crouch < 0.12 && this.R.on && this.lean > -0.35) { this.jump((0.5 + 1.9 * this.load) * this.k.hop, sa, ca, this.load * 0.6); this.load = 0; }
-    if (!inp.hop && this.crouch > 0.12 && !dead) { if (this.ground() || this.air < 0.09) { const j = (1.3 + 3.0 * this.crouch + (snap ? 0.9 * this.load : 0)) * this.k.hop; this.load = 0; const k = this.crouch; this.jump(j, sa, ca, k); } this.stretch = 1; this.crouch = 0; }
+    const snap = lean > 0.3 && this.press > 0.25 && this.lean < 0.35 && !dead; if (this.R.on && this.lean < -0.45 && !dead) this.press = Math.min(1, (this.press || 0) + 2.4 * h); else if (!snap) this.press = Math.max(0, (this.press || 0) - 3.2 * h);
+    if (snap && !inp.hop && this.crouch < 0.12 && this.R.on && this.lean > -0.35) { this.jump((0.5 + 1.9 * this.press) * this.k.hop, sa, ca, this.press * 0.6); this.press = 0; }
+    if (!inp.hop && this.crouch > 0.12 && !dead) { if (this.ground() || this.air < 0.09) { const j = (1.3 + 3.0 * this.crouch + (snap ? 0.9 * this.press : 0)) * this.k.hop; this.press = 0; const k = this.crouch; this.jump(j, sa, ca, k); } this.stretch = 1; this.crouch = 0; }
     const lv = B.getLinearVelocity(), sp = Math.hypot(lv.x, lv.y); B.applyForceToCenter(Vec2(-lv.x * sp * 0.22, -lv.y * sp * 0.05), true);
   }
   jump(j, sa, ca, k) { const nx = -sa * 0.55, ny = Math.max(0.2, ca); for (const b of [this.b, this.F.b, this.R.b]) { const lv = b.getLinearVelocity(); b.setLinearVelocity(Vec2(lv.x + nx * j, lv.y + ny * j)); } this.stretch = Math.max(this.stretch, k); this.events.push({ e: 'hop', k }); }
@@ -171,6 +171,6 @@ export class TBike {
   crash(why) { if (this.crashed) return; this.crashed = true; this.why = why; this.events.push({ e: 'crash', why }); }
   ground() { return this.F.on || this.R.on; }
   speed() { const v = this.b.getLinearVelocity(), a = this.b.getAngle(); return v.x * Math.cos(a) + v.y * Math.sin(a); }
-  save() { const g = (b) => this.sim.get(b); return { b: g(this.b), f: g(this.F.b), r: g(this.R.b), s: [this.lean, this.cr, this.crouch, this.stretch, this.crashed, this.air, this.turn, this.down, this.F.on, this.R.on, this.back || 0, this.rpm, this.load] }; }
-  load(s) { const p = (b, d) => this.sim.put(b, d); [this.lean, this.cr, this.crouch, this.stretch, this.crashed, this.air, this.turn, this.down, this.F.on, this.R.on, this.back, this.rpm, this.load] = s.s; this.mass(); p(this.b, s.b); p(this.F.b, s.f); p(this.R.b, s.r); this.mask(this.down); this.events.length = 0; }
+  save() { const g = (b) => this.sim.get(b); return { b: g(this.b), f: g(this.F.b), r: g(this.R.b), s: [this.lean, this.cr, this.crouch, this.stretch, this.crashed, this.air, this.turn, this.down, this.F.on, this.R.on, this.back || 0, this.rpm, this.press] }; }
+  load(s) { const p = (b, d) => this.sim.put(b, d); [this.lean, this.cr, this.crouch, this.stretch, this.crashed, this.air, this.turn, this.down, this.F.on, this.R.on, this.back, this.rpm, this.press] = s.s; this.mass(); p(this.b, s.b); p(this.F.b, s.f); p(this.R.b, s.r); this.mask(this.down); this.events.length = 0; }
 }

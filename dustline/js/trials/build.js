@@ -12,7 +12,7 @@ export class Course {
   /** Landing: steep at the top, easing out flat. */ land(L, H) { return this.curve(L, this.h - H, (t) => 1 - (1 - t) ** 1.9); }
   whoops(n, L, H) { for (let i = 0; i < n; i++) this.curve(L, this.h, () => 0, 1), this.p.pop(), this.x -= L, this.bump(L, H); return this; }
   bump(L, H) { const h0 = this.h, x0 = this.x; if (this.p.at(-1)[0] < x0 - 1e-6) this.p.push([x0, h0]); for (let i = 1; i <= 10; i++) this.p.push([x0 + L * i / 10, h0 + H * Math.sin(Math.PI * i / 10) ** 2]); this.x = x0 + L; return this; }
-  /** A hole to clear. Falling in costs a fault. */ gap(L, D = 5) { const h = this.h; this.to(0.3, h - D); this.to(L - 0.6, h - D); this.to(0.3, h); this.kill.push([this.x - L, this.x, h - Math.min(D * 0.55, 2.2), h]); return this; }
+  /** A hole to clear. Falling in costs a fault. */ gap(L, D = 5) { const h = this.h; const q0 = this.pieces.at(-1); if (!(q0 && q0.t === 'bridge' && Math.abs((q0.x0 ?? 0) - this.x) < 1)) this.gapMax = Math.max(this.gapMax || 0, L); this.to(0.3, h - D); this.to(L - 0.6, h - D); this.to(0.3, h); this.kill.push([this.x - L, this.x, h - Math.min(D * 0.55, 2.2), h]); return this; }
   // ---- obstacles: at() places relative to the cursor, y is height above the dirt there
   put(q, dx = 0) { q.x0rel = this.x + dx; q.hb = q.hb ?? this.h; this.pieces.push(q); return this; }
   deck(pts, o = {}) { return this.put({ t: 'deck', pts: pts.map(([x, y]) => [this.x + x, y]), ...o, rel: true }); }
