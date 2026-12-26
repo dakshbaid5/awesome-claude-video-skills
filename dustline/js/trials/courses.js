@@ -99,7 +99,7 @@ export const COURSES = [
   { id: 'barn', name: 'Harvest Loop', level: 1, time: 'lakegold', tip: 'The drawbridge drops when you come close. Keep rolling.', ...lake(4), make: (c) => c
     .flat(20).kick(6, 1.6).gap(7, 5).land(9, 1.6).flat(9).cp()
     .draw(0, 6, 0.0, 1.15, 0.30, -7).flat(5.7).deck([[0, 1.75], [6, 1.75], [12, 0.6], [14, 0]]).flat(23).cp()
-    .loop(8, 3.3).flat(26).cp()
+    .loop(18, 3.3).flat(35).cp()
     .hill(8, 2.4).flat(2.5).gap(5, 6).flat(3).swing(2.6, 6.4, 3.2, 0.38, 3.2, 0.95, 0.25).flat(7).land(8, 2.4).flat(8).cp()
     .box(0, 3, 0.6, { look: 'pallets' }).box(3, 3, 1.2, { look: 'pallets' }).car(8.4, 'pickup').flat(20).boom(0, 1.2).kick(6.5, 2.2).gap(10, 6).land(14, 3.4).flat(10).finish() },
 
@@ -167,4 +167,20 @@ export const COURSES = [
     .bridge(16, 2.2).gap(16, 8).flat(2.4).rock(-0.6, 'boulder_04', 0.7).gap(4.4, 8).flat(6).cp()
     .rock(0, 'boulder_03', 1).rock(3, 'boulder_04', 1.25).rock(6.4, 'boulder_04', 1.4).rock(9.6, 'boulder_02', 1.3).flat(18).cp()
     .hill(10, 4).flat(3).gap(4.6, 8).flat(3).boom(0, 1.5).kick(5, 1.7).drop(3.2, 0.5).land(19, 5.4).flat(10).finish() },
+
+  // ---------------------------------------------------------------- riding school and skill games
+  { id: 'school', event: true, name: 'Riding School', level: 0, time: 'lakenoon', tip: '', ...lake(0), make: (c) => c
+    .flat(24).mark('stop', 1.4, 6.4).span([[0, 0], [1.4, 0.4], [6.4, 0.4], [7.8, 0]]).flat(9).cp()
+    .flat(4).hill(10, 5.4).flat(4).land(13, 5.4).flat(8).cp()
+    .flat(34).cp()
+    .flat(6).box(0, 5, 0.75, { look: 'pallets' }).flat(16).cp()
+    .flat(10).kick(6, 2.0).gap(6, 5).land(15, 3.2).flat(10).cp()
+    .flat(6).log(0, 0.3).flat(6).log(0, 0.38).flat(6).logs(0, 0.28).flat(9).cp()
+    .flat(16).kick(8, 3.2).gap(9, 7).land(17, 3.8).flat(12).cp()
+    .flat(4).span([[0, 0], [5, 1.5]]).fall(1.4, 2.6, 1.5).fall(4.2, 2.6, 1.5).fall(7.0, 2.6, 1.5).deck([[8.4, 1.5], [12, 1.5], [17, 0]]).flat(26).finish() },
+  { id: 'leap', event: true, name: 'The Ramp', level: 1, time: 'alpdawn', tip: '', ...alp(2), make: (c) => c
+    .flat(16).hill(36, 17).flat(4).cp().flat(5).curve(40, 2, (t) => t * t * (3 - 2 * t)).kick(13, 6.4).mark('lip').drop(3.2, 0.5).curve(56, -4, (t) => t).curve(44, -7, (t) => 1 - (1 - t) ** 2).flat(46).finish() },
+  { id: 'mile', event: true, name: 'The Long Straight', level: 0, time: 'lakegold', tip: '', ...lake(2), make: (c) => c.flat(120).bump(14, 0.25).flat(60).bump(16, 0.35).flat(60).bump(12, 0.3).flat(20).finish() },
+  { id: 'wall', event: true, name: 'The Wall', level: 2, time: 'alpnoon', tip: '', ...alp(7), make: (c) => c
+    .flat(20).hill(10, 2.4).flat(6).hill(9, 3.0).flat(6).hill(9, 3.6).flat(6).hill(8.5, 4.1).flat(6).hill(8, 4.6).flat(6).hill(7.5, 5.2).flat(6).finish() },
 ].map((m) => { m.place ||= 'canyon'; return new Course(m, m.make); });

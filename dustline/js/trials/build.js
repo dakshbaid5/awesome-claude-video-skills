@@ -42,6 +42,7 @@ export class Course {
   tunnel(dx, len, r = 2.1) { return this.put({ t: 'tunnel', x: this.x + dx, y: 0, len, r }); }
   barrel(dx, y = 0.3, r = 0.3) { return this.put({ t: 'barrel', x: this.x + dx, y, r }); }
   crate(dx, y = 0.35, w = 0.7, h = 0.7) { return this.put({ t: 'crate', x: this.x + dx, y, w, h, d: 16 }); }
+  /** Remembers a place on the course by name. */ mark(name, ...dx) { (this.marks ||= {})[name] = dx.length > 1 ? dx.map((d) => this.x + d) : this.x + (dx[0] || 0); return this; }
   boom(dx = 0, k = 1) { this.deco.push({ t: 'boom', x: this.x + dx, h: this.h, k }); return this; }
   show(t, dx = 0, o = {}) { this.deco.push({ t, x: this.x + dx, h: this.h, ...o }); return this; }
   /** Ground where a fall counts as a miss, for courses built above the dirt. */ kill1(a, b, y = 1.4) { this.kill.push([this.x + a, this.x + b, this.h + y, this.h]); return this; }
