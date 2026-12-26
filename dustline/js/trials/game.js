@@ -168,7 +168,7 @@ function nextCam() { opts.cam = (opts.cam + 1) % 3; store.set('opts', opts); say
 function camera(dt, s, body) {
   const W = (a, q, y) => V(...course.world(a, q, y)), X = body ? body : null, [bs, bq] = X ? course.local(X.x, X.z) : [s.x, s.q], by = X ? X.y - course.at[3] : s.y + 0.95, vx = crashT ? 0 : sim.bike.vx || 0, sp = Math.abs(vx); let pos, at, fov = 36;
   if (state === 'menu') { // along the course from the finish to the start, then around the bike
-    C.fly += dt; const T = 7.5, u = clamp(C.fly / T, 0, 1), e = smooth(0, 1, u), a = lerp(course.end * 0.72, 0, e), gy = course.profile(clamp(a, 0, course.end)), w = smooth(0.72, 1, u), z = time * 0.10, wide = cam.aspect > 1.1 ? 1 : 0;
+    C.fly += dt; const T = 3.2, u = clamp(C.fly / T, 0, 1), e = smooth(0, 1, u), a = lerp(16, 0, e), gy = course.profile(clamp(a, 0, course.end)), w = smooth(0.25, 1, u), z = time * 0.10, wide = cam.aspect > 1.1 ? 1 : 0;
     const p0 = W(a + 3, -15.5, Math.max(gy, course.slope * a) + 4.6), l0 = W(a - 4, 1.5, gy + 1.3), p1 = W(1.9 + Math.sin(z) * 0.8, -5.6, 1.35 + Math.sin(z * 0.7) * 0.2), l1 = W(0.05, 0, 0.72); pos = p0.lerp(p1, w); at = l0.lerp(l1, w); fov = lerp(44, 40, w); post.focus(pos.distanceTo(W(0, 0, 0.9)), 2.2, w > 0.9 && tier.fine ? 1.4 : 0); C.cut ||= C.fly < dt * 2;
   } else {
     const zoom = [0.78, 1, 1.3][opts.cam] * (cam.aspect < 1 ? 1.35 : 1); let d = 9.6 + sp * 0.27 + clamp(sim.bike.air - 0.2, 0, 1.2) * 2.2, fy = by, fs = bs + clamp(vx * 0.24, -1.5, 3.4) + 1.1;
@@ -205,7 +205,7 @@ function tick(dt, draw) {
   if (run.done && state === 'play') { run.done += dt; if (run.done > 2.1) { state = 'over'; document.body.dataset.state = 'over'; show('over'); } } else if (state === 'over') run.done += dt;
   if (!paused) camera(dt, S, body); fx.eye = cam.position; if (g) fx.ambient(s.origin, g); fx.update(g, world.time.base === 'night' ? Math.min(world.floodHere || 0, 1.6) : dirtU.uSunVis.value); fire.update(g); world.update(cam, body || s.origin, time); cheer = damp(cheer, 0, 0.5, dt); U.uCheer.value = cheer;
   audio.update({ rpm: b.rpm, thr: run.live && !run.done ? inp.thr : 0, limiter: false, speed: paused ? 0 : Math.hypot(b.vx || 0, b.vy || 0), slip: b.slip, ground: b.ground() && !crashT && state === 'play', surf: b.R.surf || 1, air: !b.ground(), crowd: 0.10 + 0.3 * cheer, slow, dist: 5, alive: !(crashT > 0.4) });
-  hud(false, dt); flash = damp(flash, 0, 9, dt); const T = world.time, L = weather.update(paused ? 0 : g, cam, body || s.origin); scene.environmentIntensity = T.env * (1 + L * 4); world.skyU.uGain.value = T.skyGain * (1 + L * 2.2); post.air && post.air.frame(cam, T, world.sun, s.origin.y, L);
+  hud(false, dt); flash = damp(flash, 0, 9, dt); const T = world.time, L = weather.update(paused ? 0 : g, cam, body || s.origin); scene.environmentIntensity = T.env * (1 + L * 1.3); world.skyU.uGain.value = T.skyGain * (1 + L * 0.9); post.air && post.air.frame(cam, T, world.sun, s.origin.y, L);
   if (draw) post.render(Math.max(dt, 1 / 240), s.origin.clone().add(V(0, 0.85, 0)), { slow: 0, flash, exposure: world.time.exposure, heat: T.heat, sun: U.uSunDir.value, shaft: T.shaft, warm: T.warm, drops: 0, blur: opts.blur && tier.blur && state === 'play' });
 }
 

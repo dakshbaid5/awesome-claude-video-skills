@@ -20,6 +20,7 @@
 
 - Ground, cliff, rock, plant, prop scans and skies: Poly Haven, https://polyhaven.com
 - Rider body: MakeHuman, http://www.makehumancommunity.org
+- Skies: Poly Haven (CC0): Qwantani Dusk 2 (dawn), Belfast Sunset (dusk), Mud Road (rain and storm)
 - Sound: freesound.org, listed file by file in `assets/snd/CREDITS.txt`
 
 ## Libraries

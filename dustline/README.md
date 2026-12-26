@@ -6,7 +6,7 @@ The folder holds two games that share their models and terrain: Dustline (`index
 
 ## Dustline Trials
 
-Ten side-on courses over logs, containers, rope bridges, see-saws, boulders and loops, with checkpoints, faults, medals and a rival ghost. Open http://localhost:8000/trials.html.
+Ten side-on courses over logs, containers, rope bridges, see-saws, boulders and loops, with checkpoints, faults, medals and a rival ghost. Each course has its own hour and weather (dawn, noon, golden hour, dusk, night, rain, storm). Open http://localhost:8000/trials.html.
 
 W gas, S brake, A and D lean, hold and release Space to hop, Backspace back to the checkpoint, R restart. Xbox controllers and touch work too.
 

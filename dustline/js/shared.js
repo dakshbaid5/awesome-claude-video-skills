@@ -35,7 +35,7 @@ export const TIMES = {
     sky: 'sky_dawn', sun: [1.0, 0.66, 0.48], sunI: 7.6, env: 1.0, skyGain: 0.36, sat: 1.35, exposure: 0.92, haze: [0.42, 0.33, 0.44], hazeSun: [1.5, 0.85, 0.58], fog: 0.0010, disc: [34, 20, 12] },
   // sun low under purple cloud
   dusk: { base: 'golden', sunU: 0.6083, ground: [0.26, 0.12, 0.09], fx: [0.25, 0.20, 0.30], shaft: [2.0, 1.05, 0.45], warm: 0.8, heat: 0, air: { den: 0.0080, top: 7, far: 110, sun: [2.5, 1.10, 0.42], amb: [0.13, 0.10, 0.19] },
-    sky: 'sky_dusk', sun: [1.0, 0.52, 0.24], sunI: 9.0, env: 0.80, skyGain: 0.21, sat: 1.5, exposure: 0.95, haze: [0.20, 0.13, 0.27], hazeSun: [1.5, 0.58, 0.20], fog: 0.00050, disc: [0, 0, 0] },
+    sky: 'sky_dusk', sun: [1.0, 0.52, 0.24], sunI: 9.0, env: 1.24, skyGain: 0.21, sat: 1.5, exposure: 0.95, haze: [0.20, 0.13, 0.27], hazeSun: [1.5, 0.58, 0.20], fog: 0.00050, disc: [0, 0, 0] },
   // the sun is back out and everything is still wet
   clearing: { base: 'golden', sunU: 0.59985, ground: [0.24, 0.13, 0.08], fx: [0.28, 0.27, 0.30], shaft: [1.9, 1.35, 0.82], warm: 0.8, heat: 0, wet: 0.85, air: { den: 0.0085, top: 5, far: 110, sun: [2.7, 1.9, 1.15], amb: [0.20, 0.21, 0.25] },
     sky: 'sky_golden', sun: [1.0, 0.76, 0.50], sunI: 11.0, env: 0.95, skyGain: 0.80, exposure: 0.82, haze: [0.60, 0.63, 0.70], hazeSun: [2.2, 1.55, 0.88], fog: 0.00042, disc: [60, 44, 26] },
