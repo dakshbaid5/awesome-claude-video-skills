@@ -10,3 +10,11 @@ Method: public YouTube search pages + RSS feeds, rate-limited. vidIQ not used af
 - cohort.jsonl = unbiased new uploads at 20:37 UTC; RE-MEASURE near the end of the window.
 ## Next
 - Countryballs deep dive, languages, thumbnails/titles, monetization status, cohort recheck.
+## Round 2 (21:03 UTC on)
+- NEW FRONT-RUNNER: "What if [monster] was your mom/dad" folklore family stories. ~20 separate channels at 80K-1.8M in one week.
+  - 39 channels, long videos 24h+ old: monster-parent median 26,544 (n=208) vs 6,752 (n=121) for other topics on the SAME channels. 65% >10K, 25% >100K. Sample = channels that already had a hit, so odds for a random new channel are lower.
+  - New channels: Riko (made Dec 17) 7 vids median 109K, min 24K; Leyendas en Casa (Dec 15) 126K; Origin Mode (Dec 2) 128K; Raised Weird (Nov 30) 79K.
+  - Clones failing: Personal Diary median 9, Grinnybones 79, StewyZone 934.
+  - Earliest hits seen ~2 weeks old (Born As Them 1.6M). Fast copying; possible short-lived wave.
+  - IP: folklore = public domain. SCP text CC BY-SA (attribution + share-alike). Siren Head / film characters = owned, avoid.
+- Countryballs still good (Signal & Nonsense 1.5M) but the one plot "Nobody came... except ONE country" is cloned everywhere = the exact repetition YouTube penalises.

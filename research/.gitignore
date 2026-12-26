@@ -7,3 +7,7 @@ cids.txt
 bg*.sh
 round*.txt
 cohort.txt
+cids6.txt
+entries_*.jsonl
+cohort_b.jsonl
+nohup.out
