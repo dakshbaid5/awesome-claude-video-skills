@@ -23,3 +23,15 @@ Method: public YouTube search pages + RSS feeds, rate-limited. vidIQ not used af
 - Localisation works: PT Hachishakusama 438K, FR 112K-326K. No Hindi versions found: gap OR no demand, unproven.
 - Correction: Hachishakusama (2ch, 2008) and Kunekune (~2001) are anonymous internet posts, not clearly public domain. Teke Teke, Kuchisake-onna, El Silbon, La Llorona, Medusa are traditional.
 - track.py snapshots contender niches ~45 min apart for real views/hour.
+## Round 4 (21:16-21:30 UTC) - front-runner overturned
+Same selection for all niches (channels with a >20K video this week), channels created since 2026-10-01 only, long videos 24h+ old:
+| niche | new/all channels | median of channel medians | videos >100K |
+|---|---|---|---|
+| countryballs | 7/20 | 61,943 | 37% |
+| what-if | 6/18 | 64,704 | 31% |
+| survival | 7/20 | 15,758 (Headlamp Guy 790K) | 30% |
+| monster parent | 14/22 | 27,709 | 33% |
+- Monster-parent is easiest to enter but DECAYING in English: Born As Them 1.6M (12 Dec) -> 7K (22 Dec); MIRKFALL 869K (17 Dec) -> 20K (18-19 Dec); Crib To Legend 437K -> 2-7K.
+- Durable patterns: El Mapa Charla (14 long videos, nearly all >28K, different plot each time); GlobeRot (12, min 15K); Headlamp Guy (month of 480K-2.6M, different premise each time); What If Hours (one recurring "bully school" world, 78K-1.3M).
+- Lesson: a repeated template spikes then dies in ~1-2 weeks; a recurring WORLD with new plots holds.
+- Caveats: younger videos have had less time; small samples; winners-only selection.
