@@ -41,3 +41,8 @@ Same selection for all niches (channels with a >20K video this week), channels c
 - Waves inside "YOU" stories (median views/h): powers/genetics/IQ 955, reborn-as 664, school/bully 466, raised-by 271, hidden identity 227, secret training 181, monster parent 115, countryballs 63, shelter 48.
 - If Factory (made 22 Dec) = one bully-family world; four videos climbing together.
 - Working pick: animated second-person "YOU" stories set in ONE original recurring world.
+## Round 6 (22:03 UTC) - story worlds
+- Biggest video of the week: TOI (French, channel made 2026-11-06) "grandma secretly trained you for 10 years" 38.7M (public page + RSS). Every listed long TOI upload Dec 18-25 is 6.5M-38.7M except where noted (19 Dec 6.1M), each a DIFFERENT premise.
+- Copies: Hypothetica grandpa/ninja 1.5M, Goldie Guy mom/chores 1.2M, DuDast grandma/spy 354K. But Goldie Guy's follow-ups: 21K and 7.9K. One hit does not carry a channel.
+- Monster hotel / monster school / spy family: few videos AND few views. No demand shown, not a proven gap.
+- Length vs views in search results: 18-25 min median 113K vs 8-12 min median 234 (n=387, mixed selection, not causal).
