@@ -285,14 +285,14 @@ export class World {
   }
   /** Swap in the 4K sets one at a time once play has started. */
   async stream4k(onStep) {
-    for (const c of ['D', 'N']) {
+    for (const c of ['D', 'N']) try {
       let T = null;
       for (const [i, n] of (this.look.ground || ['sand', 'stony', 'dirt', 'cliff']).entries()) {
         const b = await bitmap(`${A}tex/${n}_${c.toLowerCase()}4k.webp`); T ||= layers(this.renderer, b.width, c === 'D', 16); T.put(i, b);
         if (i === 3) { T.done(); const u = this.tu['tGround' + c], old = u.value; u.value = T.tex; this.renderer.getContext().deleteTexture(old.sourceTexture); }
         onStep && onStep(); await new Promise((r) => setTimeout(r, 250));
       }
-    }
+    } catch (e) { console.info('4K', c, 'not here, keeping 2K'); }
   }
 
   // ---------------------------------------------------------------- sky and light

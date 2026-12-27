@@ -89,7 +89,7 @@ async function openPlace(id) {
   const P = PLACES[id], mineC = P.arena ? [] : COURSES.filter((c) => c.place === id); newTurn(); if (world) { if (movers) movers.dispose(); movers = null; world.dispose(); world = null; }
   const F = await loadField(P.dir); if (field) { for (const k of Object.keys(field)) delete field[k]; Object.assign(field, F); } else field = F; $('#loadmsg').textContent = 'Digging the courses'; await new Promise((r) => setTimeout(r, 20)); carve(field, mineC);
   const w = new TrialsWorld(renderer, scene, field, tier, mineC, P); await w.load(); await w.pendingProps(); world = w; if (fx) { fx.tint = P.tint; fx.clods.material.color.set(P.clod || 0x6b3a20); } dropOld();
-  if (tier.tex === '4k') { const tag = $('#tex'); let n = 0; w.streaming = true; setTimeout(() => { if (world !== w) return; tag.classList.add('on'); w.stream4k(() => { tag.textContent = `4K ground ${++n}/8`; if (n === 8) setTimeout(() => tag.classList.remove('on'), 1200); }).catch(() => tag.classList.remove('on')); }, 1200); }
+  if (tier.tex === '4k') { const tag = $('#tex'); let n = 0; w.streaming = true; setTimeout(() => { if (world !== w) return; tag.classList.add('on'); w.stream4k(() => { tag.textContent = `4K ground ${++n}/8`; }).then(() => setTimeout(() => tag.classList.remove('on'), 1200), () => tag.classList.remove('on')); }, 1200); }
 }
 let travelling = null;
 async function travel(c) {
