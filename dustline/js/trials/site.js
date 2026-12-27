@@ -83,8 +83,19 @@ export class TrialsWorld extends World {
   }
   scrub() { if (this.look.theme || this.look.bare) return {}; const o = super.scrub(); for (const n in o) o[n] = o[n].filter((p) => !this.courses.some((c) => { const [s, q] = c.local(p[0], p[2]); return s > c.s0 - 10 && s < c.end + 34 && q > -25 && q < 7; })); return o; }
   floodPlan() {
-    if (this.floods) return this.floods; if (this.site.arena) return (this.floods = arenaLamps(ARENA)); const L = this.floods = []; for (const c of this.courses) if (TIMES[c.time].base === 'night') for (let s = c.s0 + 12, i = 0; s < c.end + 22; s += 15, i++) { const p = c.world(s, 8.6), t = c.world(s + 1.5, -0.6); L.push({ x: p[0], z: p[2], y: this.field.terrain(p[0], p[2]), h: 10.1, tx: t[0], tz: t[2], k: 0.55, c }); if (i % 2) { const a = c.world(s + 7, -25), b = c.world(s + 5, 2); L.push({ x: a[0], z: a[2], y: this.field.terrain(a[0], a[2]), h: 11, tx: b[0], tz: b[2], k: 0.42, c, front: true }); } }
-    return L;
+    if (this.floods) return this.floods; if (this.site.arena) return (this.floods = arenaLamps(ARENA)); this.floods = []; for (const c of this.courses) if (TIMES[c.time].base === 'night') this.lampsFor(c); return this.floods;
+  }
+  /** Lamp towers for a course after dark. Courses on one line share them, so only those not standing yet are added and returned. */
+  lampsFor(c) {
+    const L = [], up = this.standing ||= new Set(), add = (key, p, t, o) => { key = `${lineOf(c)} ${key}`; if (up.has(key)) return; up.add(key); L.push({ x: p[0], z: p[2], y: this.field.terrain(p[0], p[2]), tx: t[0], tz: t[2], c, ...o }); };
+    for (let s = c.s0 + 12, i = 0; s < c.end + 22; s += 15, i++) { add(i, c.world(s, 8.6), c.world(s + 1.5, -0.6), { h: 10.1, k: 0.55 }); if (i % 2) add(`f${i}`, c.world(s + 7, -25), c.world(s + 5, 2), { h: 11, k: 0.42, front: true }); }
+    this.floods.push(...L); return L;
+  }
+  /** Puts up the lamps a newly dug night course lacks and works the light out again. */
+  async relight(c) {
+    if (this.site.arena || TIMES[c.time].base !== 'night') return; this.floodPlan(); const L = this.lampsFor(c); if (!L.length) return; const n = this.towerName, mat = await this.venueMat(n), m = new THREE.InstancedMesh(this.venueGeo[`${n}_0`][0].geo, mat, L.length);
+    L.forEach((l, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(V(l.x, l.y, l.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(l.tx - l.x, l.tz - l.z)), V(1.25, 1.25, 1.25)))); m.frustumCulled = false; this.root.add(m);
+    if (U.uFlood.value) { U.uFlood.value.dispose(); U.uFlood.value = null; } this.floodData = null; if (this.glow) { this.root.remove(this.glow); this.glow.geometry.dispose(); this.glow = null; } this.bakeFloods(); this.glow.visible = U.uNight.value > 0.5;
   }
   /** Long shadows of everything built, for the course being ridden. */
   bakeStatic() {
@@ -103,6 +114,7 @@ export class TrialsWorld extends World {
     const lone = (geo, mat, p, yaw, s) => { const m = new THREE.InstancedMesh(geo, mat, 1); m.setMatrixAt(0, inv.clone().multiply(new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(s, s, s)))); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.layers.enable(1); m.userData.shared = true; G.add(m); };
     for (const [n, p, s, yaw] of this.props) lone((this.geo[`${n}_1`] || this.geo[`${n}_0`])[0].geo, await this.matFor(n), p, yaw, s);
     for (const [, n, s, q, y] of this.vputs) lone(this.venueGeo[`${n}_0`][0].geo, await this.venueMat(n), c.world(s, q, y), c.at[2], 1);
+    await this.relight(c);
     if (c.wide) { const B = new THREE.Group(); B.position.x = LANE; for (const m of [...G.children]) { const e = m.clone(); e.userData.shared = true; B.add(e); } G.add(B); }
   }
   setCourse(c) { this.cur = c; this.field.setCourse(c); this.last.set(1e9, 0, 0); this.lastCell = null; }
@@ -193,6 +205,7 @@ export class TrialsWorld extends World {
   }
   /** Spectators, barriers, stands, vehicles and lamps for every course. */
   dress({ put, pick, R, info, seats, cheer, stand, gy, f, kinds: K }) {
+    this.towerName = K.tower;
     for (const [c, look, s, q, y] of this.vputs) { const p = c.world(s, q, y); put(look === 'van' ? K.van : look === 'pickup' ? K.pick2 : K.cont, p[0], p[2], c.at[2], { y: p[1] }); }
     for (const l of this.floodPlan()) { put(K.tower, l.x, l.z, Math.atan2(l.tx - l.x, l.tz - l.z), { s: 1.25 }); if (!l.front && R() < 0.5) { const p = l.c.world(l.c.local(l.x, l.z)[0] + 2, 9.6); put(K.gen, p[0], p[2], R() * 6); } }
     for (const c of this.courses) {

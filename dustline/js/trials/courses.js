@@ -84,6 +84,26 @@ export const COURSES = [
     .flat(8).kick(6, 2.2).gap(10, 8).drop(0.8).flat(5).log(0, 0.42).flat(5).car(0, 'pickup').tyre(-0.7, 0.55).flat(12).cp()
     .hill(9, 3.4).flat(3).gap(4, 7).flat(3).boom(0, 1.5).kick(5, 1.6).drop(3, 0.5).land(18, 5).flat(10).finish() },
 
+  { id: 'quarry', name: 'Quarry Run', level: 1, time: 'golden', tip: 'Loose crates scatter when you hit them. Hit them straight.', ...at(1), make: (c) => c
+    .flat(18).crate(0).crate(0.75).flat(8).bump(8, 1.2).pipe(10, 0.6).flat(18).cp()
+    .deck([[0, 0], [6.2, 2.59]]).container(6.2).deck([[12.3, 2.59], [15.5, 2.59], [22, 0]]).flat(31).cp()
+    .rock(0, 'boulder_02', 1).flat(8).kick(5, 1.3).gap(5.5, 4).land(8, 1.3).flat(9).cp()
+    .seesaw(5, 7, 1.0).flat(16).pipe(0, 0.65).flat(3.2).pipe(0, 0.72).flat(10).cp()
+    .hill(9, 2.6).flat(4).drop(0.9).flat(6).boom().kick(5, 1.4).gap(7, 5).land(12, 3.0).flat(10).finish() },
+
+  { id: 'freight', name: 'Freight Line', level: 2, time: 'dusk', tip: 'Stay on the roofs. The ground costs you a fault.', ...at(5), make: (c) => c
+    .flat(18).deck([[0, 0], [7, 2.59]]).container(7).container(15.2).container(23.6).deck([[29.7, 2.59], [37, 0]]).kill1(13.2, 15).kill1(21.4, 23.4).flat(45).cp()
+    .kick(6, 1.9).gap(8, 5).land(10, 1.9).flat(12).loop(6, 3.5).flat(24).cp()
+    .deck([[0, 0], [6.5, 2.59]]).container(6.5).fall(14.1, 2.6, 2.59, { wait: 0.4 }).container(15.8).deck([[21.9, 2.59], [24.5, 3.5]]).deck([[29, 2.6], [34, 2.6], [41, 0]]).kill1(12.8, 15.6).kill1(24.6, 28.8).flat(49).cp()
+    .bump(9, 1.7).flat(4).bump(8, 1.5).flat(8).boom(0, 1.2).kick(6.5, 2.2).gap(11, 6).land(14, 3.4).flat(10).finish() },
+
+  { id: 'forge', name: 'Red Forge', level: 3, time: 'night', tip: 'Watch one full swing before you go.', ...at(4), make: (c) => c
+    .flat(16).drum(0, 0.85, 0.12, -2).flat(4).drum(0, 0.95, 0.2, -2.4).flat(11).cp()
+    .hill(5, 1.7).gap(4.2, 6).flat(2.6).swing(-1.2, 6.6, 3.2, 0.42, 3, 0.95).gap(4, 6).flat(6).cp()
+    .lift(3, 4, 0.02, 3.8, 6, 0).deck([[5.15, 3.8], [11, 3.8]]).swing(13.6, 9.0, 3.8, 0.44, 3.4, 0.85).deck([[11, 3.8], [18, 3.8]]).fall(19.6, 2.6, 3.8, { wait: 0.4 }).deck([[21.2, 3.8], [25, 3.8], [34, 0]]).kill1(5.3, 25).flat(41).cp()
+    .box(0, 2.8, 1.0, { look: 'pallets' }).box(2.8, 2.8, 1.8, { look: 'pallets' }).flat(13).tyre(0, 0.75).tyre(2.1, 0.85).flat(10).cp()
+    .kick(6, 1.9).gap(9, 6).land(10, 1.9).flat(11).boom(0, 1.4).kick(6, 2.0).gap(9, 7).land(13, 3.2).flat(10).finish() },
+
   // ---------------------------------------------------------------- the lake
   { id: 'jetty', name: 'Morning Jetty', level: 0, time: 'lakemist', tip: 'Loose planks give way. Do not stop on them.', ...lake(1), make: (c) => c
     .flat(18).bump(9, 1.0).flat(5).log(0, 0.2).flat(8).hill(8, 1.6).flat(3).land(8, 1.6).flat(8).cp()
@@ -128,6 +148,27 @@ export const COURSES = [
     .logs(0, 0.36).flat(5).tyre(0, 0.95).tyre(2.3, 1.05).flat(9).car(0, 'van').deck([[-6.2, 0], [-1.2, 1.9]]).flat(15).cp()
     .hill(9, 3.2).flat(3).gap(4.5, 7).flat(3).boom(0, 1.5).kick(5, 1.6).drop(3, 0.5).land(17, 4.8).flat(10).finish() },
 
+  { id: 'ferry', name: 'Ferry Crossing', level: 1, time: 'lakemist', tip: 'The platforms move on their own clock. Roll on slowly, stop, and wait.', ...lake(0), make: (c) => c
+    .flat(18).bump(8, 1.0).flat(6).log(0, 0.26).flat(9).cp()
+    .lift(4, 4.4, 0.02, 2.8, 6.5, 0).deck([[6.3, 2.8], [12, 2.8]]).deck([[13.8, 2.6], [18, 2.6], [25, 0]]).kill1(6.5, 18).flat(33).cp()
+    .bridge(15, 0.9).gap(15, 6).flat(8).tyre(0, 0.6).flat(9).cp()
+    .span([[0, 0], [5, 1.3]]).fall(1.4, 2.6, 1.3, { wait: 0.6 }).fall(4.2, 2.6, 1.3, { wait: 0.6 }).deck([[5.6, 1.3], [10, 1.3], [15, 0]]).flat(23).cp()
+    .hill(8, 2.2).flat(4).land(8, 2.2).flat(6).boom().kick(5, 1.4).gap(6, 5).land(10, 2.0).flat(10).finish() },
+
+  { id: 'logjam', name: 'Log Jam', level: 2, time: 'lakegold', tip: 'Let the front climb, then lean forward so the rear follows.', ...lake(3), make: (c) => c
+    .flat(16).log(0, 0.3).flat(2.6).log(0, 0.36).flat(2.6).log(0, 0.42).flat(8).logs(0, 0.3).flat(9).cp()
+    .hill(6, 1.8).swing(2.6, 6.6, 3.3, 0.42, 3.4, 0.9).flat(7).land(7, 1.8).flat(9).cp()
+    .drum(0, 0.9, 0.12, -2).drum(3, 0.95, 0.3, -2).flat(13).rock(0, 'boulder_02', 1.1).flat(9).cp()
+    .hill(5, 1.5).gap(4, 6).flat(2.6).log(0, 0.26).flat(2.6).gap(4, 6).flat(2.6).gap(4.2, 6).flat(6).cp()
+    .logs(0, 0.32).flat(8).seesaw(4, 6.6, 1.05).flat(13).boom(0, 1.2).kick(6, 1.9).gap(8, 6).land(12, 2.8).flat(10).finish() },
+
+  { id: 'millrace', name: 'Mill Race', level: 3, time: 'lakerain', tip: 'Never stop on a roller. Never brake on a wet plank.', ...lake(4), make: (c) => c
+    .flat(16).drum(0, 0.85, 0.1, -2.5).drum(2.9, 0.95, 0.35, -2.5).drum(6, 1.0, 0.65, -2.5).flat(15).cp()
+    .bridge(16, 1.6).gap(16, 7).flat(2.6).gap(4, 6).flat(6).cp()
+    .draw(0, 7, 0, 1.2, 0.36, -7).fall(8.4, 2.8, 2.46, { trig: 7.6 }).deck([[10, 2.46], [15, 2.46]]).swing(12.6, 8.0, 3.8, 0.42, 3.2, 0.9).fall(16.6, 2.8, 2.46, { wait: 0.35 }).deck([[18.2, 2.46], [22, 2.46], [29, 0]]).kill1(7.2, 21.5, 1.2).flat(36).cp()
+    .rock(0, 'boulder_04', 1.0).rock(2.6, 'boulder_02', 1.3).flat(11).logs(0, 0.32).flat(9).cp()
+    .hill(5, 1.8).gap(4.4, 6).flat(2.4).swing(-1.1, 6.6, 3.2, 0.42, 3, 1.0).gap(4, 6).flat(5).boom(0, 1.3).kick(6, 2).gap(9, 7).land(14, 3.8).flat(10).finish() },
+
   // ---------------------------------------------------------------- the mountains
   { id: 'powder', name: 'First Snow', level: 0, time: 'alpnoon', tip: 'Snow rolls you to a stop. Keep the gas on between the crests.', ...alp(1), make: (c) => c
     .flat(18).bump(9, 1.1).flat(4).bump(8, 1.3).flat(7).kick(5, 1.1).flat(5).land(7, 1.1).flat(8).cp()
@@ -170,6 +211,28 @@ export const COURSES = [
     .bridge(16, 2.2).gap(16, 8).flat(2.4).rock(-0.6, 'boulder_04', 0.7).gap(4.4, 8).flat(6).cp()
     .rock(0, 'boulder_03', 1).rock(3, 'boulder_04', 1.25).rock(6.4, 'boulder_04', 1.4).rock(9.6, 'boulder_02', 1.3).flat(18).cp()
     .hill(10, 4).flat(3).gap(4.6, 8).flat(3).boom(0, 1.5).kick(5, 1.7).drop(3.2, 0.5).land(19, 5.4).flat(10).finish() },
+
+  { id: 'sledge', name: 'Sledge Track', level: 1, time: 'alpnoon', tip: 'Pump the waves: back over the top, forward down the far side.', ...alp(0), make: (c) => c
+    .flat(18).hill(14, 5).flat(4).land(12, 3.2).bump(8, 1.4).bump(8, 1.4).flat(3).land(8, 1.8).flat(9).cp()
+    .tunnel(0, 14).whoops(4, 4, 0.55).flat(8).kick(6, 1.7).gap(7.5, 5).land(10, 1.7).flat(9).cp()
+    .hill(12, 4).flat(4).drop(1).flat(6).drop(1).flat(6).land(9, 2).flat(8).cp()
+    .bump(9, 1.6).bump(9, 1.8).flat(9).loop(5, 3.4).flat(22).cp()
+    .hill(11, 3.4).flat(4).boom().kick(6, 1.7).gap(10, 6).land(17, 5.1).flat(11).finish() },
+
+  { id: 'glacier', name: 'Glacier Steps', level: 2, time: 'alpgold', tip: 'Hop from edge to edge. Land both wheels, then hop again.', ...alp(4), make: (c) => c
+    .flat(16).box(0, 3.4, 0.7, { look: 'pallets' }).box(3.4, 3.4, 1.4, { look: 'pallets' }).flat(14).cp()
+    .hill(6, 1.8).gap(4, 6).flat(3).gap(4.2, 6).flat(3).gap(4.4, 6).flat(7).cp()
+    .rock(0, 'boulder_04', 0.9).flat(4).rock(0, 'boulder_02', 1.2).flat(10).seesaw(5, 6.6, 1.05).flat(15).cp()
+    .bridge(16, 1.3).gap(16, 7).flat(2.6).drop(0.9).flat(5).drop(0.9).flat(8).cp()
+    .span([[0, 0], [5, 1.4]]).fall(1.4, 2.6, 1.4, { wait: 0.45 }).fall(4.2, 2.6, 1.7, { wait: 0.45 }).fall(7, 2.6, 2.0, { wait: 0.45 }).deck([[8.5, 2.1], [13, 2.1], [19, 0]]).flat(27).boom(0, 1.2).kick(6, 2).gap(10, 6).land(14, 3.6).flat(10).finish() },
+
+  { id: 'avalanche', name: 'Avalanche', level: 4, time: 'blizzard', tip: 'Everything behind you is falling. Do not look back.', ...alp(7), make: (c) => c
+    .flat(18).rock(0, 'boulder_04', 1.1).rock(3, 'boulder_04', 1.4).flat(12).cp()
+    .span([[0, 0], [5, 1.8]]).fall(1.1, 2, 1.9, { wait: 0.28 }).fall(4.0, 2, 2.4, { wait: 0.28 }).fall(6.9, 2, 2.9, { wait: 0.28 }).fall(9.8, 2, 3.4, { wait: 0.28 }).deck([[11.5, 3.5], [15, 3.5], [22, 0]]).flat(29).cp()
+    .hill(5, 1.9).gap(4.4, 7).flat(2.3).gap(4.6, 7).flat(2.3).swing(-1.1, 6.6, 3.2, 0.42, 2.9, 1.0).gap(4.2, 7).flat(6).cp()
+    .drum(0, 0.95, 0.2, -3).drum(2.9, 1.0, 0.6, -3).flat(12).box(0, 2.6, 1.05, { look: 'pallets' }).box(2.6, 2.6, 2.0, { look: 'pallets' }).flat(13).cp()
+    .rock(0, 'boulder_03', 1).rock(3, 'boulder_04', 1.2).rock(6.2, 'boulder_02', 1.4).flat(14).tyre(0, 0.95).tyre(2.3, 1.0).flat(11).cp()
+    .hill(10, 3.8).flat(3).gap(4.5, 8).flat(3).boom(0, 1.5).kick(5, 1.6).drop(3, 0.5).land(18, 5.2).flat(10).finish() },
 
   // ---------------------------------------------------------------- riding school and skill games
   { id: 'school', event: true, name: 'Riding School', level: 0, time: 'lakenoon', tip: '', ...lake(0), make: (c) => c
@@ -214,3 +277,10 @@ export const COURSES = [
     .kick(7, 2.4).gap(12, 3.5).land(13, 2.4).flat(11).loop(8, 3.5).flat(24).cp()
     .rock(0, 'boulder_04', 1.0).rock(3, 'boulder_02', 1.2).flat(11).hill(8, 3).flat(3).boom(0, 1.4).kick(7, 2.3).gap(12, 3.5).land(15, 5.3).flat(8).finish() },
 ].map((m) => { m.place ||= 'canyon'; return new Course(m, m.make); });
+
+const LATER = ['quarry', 'freight', 'forge', 'ferry', 'logjam', 'millrace', 'sledge', 'glacier', 'avalanche']; // added after the first 22; numbered last so that older courses keep their contracts
+/** The career courses, place by place and easy to hard. nr is the number a course's contracts are drawn from. */
+export function rideOrder(all) {
+  const R = all.filter((c) => !c.event), P = [...new Set(R.map((c) => c.place))]; [...R.filter((c) => !LATER.includes(c.id)), ...LATER.map((id) => R.find((c) => c.id === id))].forEach((c, i) => { c.nr = i; });
+  return R.map((c, i) => [P.indexOf(c.place) * 100 + c.level * 10 + i / 100, c]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+}

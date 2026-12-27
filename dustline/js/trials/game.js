@@ -9,10 +9,10 @@ import { FX } from '../fx.js';
 import { Post } from '../post.js';
 import { Audio } from '../audio.js';
 import { TEAMS } from '../rivals.js';
-import { COURSES as DEFS, LEVELS } from './courses.js';
+import { COURSES as DEFS, LEVELS, rideOrder } from './courses.js';
 import { Course } from './build.js';
 import { Sim, H, stance, BIKES } from './phys.js';
-import { TrialsWorld, Movers, carve, LOOP } from './site.js';
+import { TrialsWorld, Movers, carve, lineOf, LOOP } from './site.js';
 import { Fire } from './fire.js';
 import { PLACES } from './places.js';
 import { Weather } from './weather.js';
@@ -27,7 +27,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('dustline.trial
 const Q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches;
 const opts = Object.assign({ quality: touch ? 'medium' : 'high', volume: 0.8, blur: true, rumble: true, fps: false, ghost: 'rival', music: 0.6, cam: 1, units: 'km/h', bike: 'k250', free: false, stunt: true, bikePaint: 0, kitPaint: 0 }, store.get('opts', {}));
 if (Q.get('q')) opts.quality = Q.get('q'); if (!TIERS[opts.quality]) opts.quality = 'high';
-const tier = TIERS[opts.quality], COURSES = DEFS.map((d) => (d instanceof Course ? d : new Course(d, d.make))), RIDES = COURSES.filter((c) => !c.event), EVENTS = [...LESSONS, ...GAMES];
+const tier = TIERS[opts.quality], COURSES = DEFS.map((d) => (d instanceof Course ? d : new Course(d, d.make))), RIDES = rideOrder(COURSES), EVENTS = [...LESSONS, ...GAMES];
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('#view'); let renderer;
@@ -46,7 +46,7 @@ const best = store.get('best', {}), career = new Career(store, best, RIDES), gho
 const MEDALS = ['', 'Bronze', 'Silver', 'Gold', 'Platinum'], round = (v) => Math.ceil(v * 2) / 2;
 const targets = (c) => { const t = runs[c.id] ? runs[c.id].t : c.end / 10; return [0, Infinity, round(t * 2), round(t * 1.4), round(t * 1.1)]; };
 const medalFor = (c, t, f) => { const T = targets(c); return f === 0 && t <= T[4] ? 4 : f === 0 && t <= T[3] ? 3 : f <= 5 && t <= T[2] ? 2 : 1; };
-const deals = (c) => (c.deals ||= contractsFor(c, runs[c.id], targets(c)[3], RIDES.indexOf(c)));
+const deals = (c) => (c.deals ||= contractsFor(c, runs[c.id], targets(c)[3], c.nr));
 const tm = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 function say(t, sub = '', cls = '') { const d = document.createElement('div'); d.className = 'pop ' + cls; const b = document.createElement('b'); b.textContent = t; d.append(b); if (sub) { const s = document.createElement('span'); s.textContent = sub; d.append(s); } const f = $('#feed'); f.prepend(d); while (f.children.length > 2) f.lastChild.remove(); setTimeout(() => d.classList.add('out'), 1300); setTimeout(() => d.remove(), 1800); }
 
@@ -85,8 +85,9 @@ function padMenu(dt) {
 
 // ------------------------------------------------------------------ runs
 /** Everything of one place: its terrain with the courses dug in, plants, buildings and people. Only one is in memory at a time. */
+const onePerLine = (L) => L.filter((c, i) => L.findIndex((q) => lineOf(q) === lineOf(c)) === i); // the others are dug when they are ridden
 async function openPlace(id) {
-  const P = PLACES[id], mineC = P.arena ? [] : COURSES.filter((c) => c.place === id); newTurn(); if (world) { if (movers) movers.dispose(); movers = null; world.dispose(); world = null; }
+  const P = PLACES[id], mineC = P.arena ? [] : onePerLine(COURSES.filter((c) => c.place === id)); newTurn(); if (world) { if (movers) movers.dispose(); movers = null; world.dispose(); world = null; }
   const F = await loadField(P.dir); if (field) { for (const k of Object.keys(field)) delete field[k]; Object.assign(field, F); } else field = F; $('#loadmsg').textContent = 'Digging the courses'; await new Promise((r) => setTimeout(r, 20)); carve(field, mineC);
   const w = new TrialsWorld(renderer, scene, field, tier, mineC, P); await w.load(); await w.pendingProps(); world = w; if (fx) { fx.tint = P.tint; fx.clods.material.color.set(P.clod || 0x6b3a20); } dropOld();
   if (tier.tex === '4k') { const tag = $('#tex'); let n = 0; w.streaming = true; setTimeout(() => { if (world !== w) return; tag.classList.add('on'); w.stream4k(() => { tag.textContent = `4K ground ${++n}/8`; }).then(() => setTimeout(() => tag.classList.remove('on'), 1200), () => tag.classList.remove('on')); }, 1200); }
