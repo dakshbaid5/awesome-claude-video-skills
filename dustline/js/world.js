@@ -371,7 +371,7 @@ export class World {
     this.floodData = D; const H = new Uint16Array(D.length); for (let i = 0; i < D.length; i++) H[i] = THREE.DataUtils.toHalfFloat(D[i]);
     const t = new THREE.DataTexture(H, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uFlood.value = t; this.buildGlow();
   }
-  floodAt(x, z) { const D = this.floodData, N = 512, u = Math.min(N - 2, Math.max(0, (x + 512) / 2 - 0.5)), v = Math.min(N - 2, Math.max(0, (z + 512) / 2 - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = (j * N + i) * 4; return [0, 1, 2, 3].map((k) => (D[o + k] * (1 - a) + D[o + 4 + k] * a) * (1 - b) + (D[o + N * 4 + k] * (1 - a) + D[o + N * 4 + 4 + k] * a) * b); }
+  floodAt(x, z) { const D = this.floodData, N = 512; if (!D) return [0, 1, 0, 0]; const u = Math.min(N - 2, Math.max(0, (x + 512) / 2 - 0.5)), v = Math.min(N - 2, Math.max(0, (z + 512) / 2 - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = (j * N + i) * 4; return [0, 1, 2, 3].map((k) => (D[o + k] * (1 - a) + D[o + 4 + k] * a) * (1 - b) + (D[o + N * 4 + k] * (1 - a) + D[o + N * 4 + 4 + k] * a) * b); }
   /** The lamps themselves: a hot core and a dusty halo that dim when seen from behind. */
   buildGlow() {
     const L = this.floods, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const P = [], A = [];

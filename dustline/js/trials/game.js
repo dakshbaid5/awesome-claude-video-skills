@@ -19,6 +19,7 @@ import { Weather } from './weather.js';
 import { WetReflect, AirPass } from './air.js';
 import { LESSONS, GAMES, CUPS, paced, medalOf, showScore } from './modes.js';
 import { LANE, drawScreen } from './arena.js';
+import { Editor, build, clean } from './editor.js';
 import { Career, contractsFor, tally } from './career.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -39,7 +40,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRati
 function fail(m) { $('#load').classList.add('err'); $('#loadmsg').textContent = m; }
 
 // ------------------------------------------------------------------ state
-let heat = null, ev = null, state = 'boot', course = null, sim = null, movers = null, time = 0, slow = 1, slowT = 0, flash = 0, cheer = 0, dust = 0.12, gload = 1, shake = 0, crashT = 0, accum = 0, A = null, B = null;
+let party = null, heat = null, ev = null, state = 'boot', course = null, sim = null, movers = null, time = 0, slow = 1, slowT = 0, flash = 0, cheer = 0, dust = 0.12, gload = 1, shake = 0, crashT = 0, accum = 0, A = null, B = null;
 const run = { t: 0, faults: 0, cp: 0, count: 0, live: false, done: 0, rec: [], flips: 0, wheel: 0, booms: new Set(), hold: 0 }, inp = { thr: 0, brk: 0, lean: 0, hop: false };
 const best = store.get('best', {}), career = new Career(store, best, RIDES), ghosts = {}; // best: id → {t, f, m}
 const MEDALS = ['', 'Bronze', 'Silver', 'Gold', 'Platinum'], round = (v) => Math.ceil(v * 2) / 2;
@@ -79,7 +80,7 @@ function nav(x, y) {
 }
 function padMenu(dt) {
   const p = getPad(); if (!p) return; const b = p.buttons.map((q) => q.value), was = padPrev, hit = (i) => b[i] > 0.5 && !(was[i] > 0.5); padPrev = b; padT -= dt; const y = (b[13] > 0.5 || p.axes[1] > 0.6 ? 1 : 0) - (b[12] > 0.5 || p.axes[1] < -0.6 ? 1 : 0), x = (b[15] > 0.5 || p.axes[0] > 0.6 ? 1 : 0) - (b[14] > 0.5 || p.axes[0] < -0.6 ? 1 : 0); if (!x && !y) padT = 0;
-  if ((x || y) && padT <= 0) { padT = 0.2; nav(x, x ? 0 : y); } if (hit(0)) { const a = document.activeElement; if (a && a.closest('.panel.on')) a.click(); else nav(0, 1); } if (hit(1)) { if (state === 'pause' && $('#pause').classList.contains('on')) resume(); else if (state === 'over') menu(); else go.back(); } if (hit(9)) { if (state === 'pause') resume(); else if (state === 'menu' && $('#menu').classList.contains('on')) start(course); }
+  if ((x || y) && padT <= 0) { padT = 0.2; nav(x, x ? 0 : y); } if (hit(0)) { const a = document.activeElement; if (a && a.closest('.panel.on')) a.click(); else nav(0, 1); } if (hit(1)) { if (state === 'pause' && $('#pause').classList.contains('on')) resume(); else if (state === 'over') menu(); else go.back(); } if (hit(9)) { if (state === 'pause') resume(); else if (state === 'menu' && $('#menu').classList.contains('on')) go.ride(); }
 }
 
 // ------------------------------------------------------------------ runs
@@ -93,24 +94,24 @@ async function openPlace(id) {
 let travelling = null;
 async function travel(c) {
   const P = PLACES[c.place], L = $('#load'), was = state; state = 'travel'; $('#loadh').textContent = P.name; $('#loadmsg').textContent = P.about; expect(60); $('#bar').style.transform = 'scaleX(0)'; L.classList.remove('gone'); if (ghost) ghost.g.visible = false; await new Promise((r) => setTimeout(r, 420));
-  course = null; await openPlace(c.place); L.dataset.p = ''; state = was;
+  course = null; await openPlace(c.place); L.dataset.p = ''; return was; // nothing is drawn until setCourse has finished with the new place
 }
 const bikeNow = () => BIKES.find((b) => b.id === opts.bike) || BIKES[1];
 async function setCourse(c, quiet) {
-  if (travelling) await travelling; if (course === c) return; let far = false; tab = c.place; if (c.place !== world.site.id) { far = true; travelling = travel(c); try { await travelling; } finally { travelling = null; } } const was = course; await world.adopt(c); course = c; if (!c.event) store.set('last', c.id); for (const k in world.groups) world.groups[k].visible = k === c.id; if (movers) movers.dispose(); sim = new Sim(c, bikeNow()); movers = new Movers(world, c); world.setCourse(c); movers.bind(sim); fx.clear(); if (fire) fire.clear();
-  if (!was || was.time !== c.time) { await world.setTime(c.time); fx.light(world.time, world.time.fx); fx.wet = world.time.wet || 0; weather.set(world.time); } else world.bakeStatic(); if (course !== c) return;
+  if (travelling) await travelling; if (course === c) return; let far = false, held = null; tab = c.place; if (c.place !== world.site.id) { far = true; travelling = travel(c); try { held = await travelling; } finally { travelling = null; } } const was = course; await world.adopt(c); course = c; if (!c.event) store.set('last', c.id); for (const k in world.groups) world.groups[k].visible = k === c.id; if (movers) movers.dispose(); sim = new Sim(c, bikeNow()); movers = new Movers(world, c); world.setCourse(c); movers.bind(sim); fx.clear(); if (fire) fire.clear();
+  if (!was || was.time !== c.time) { await world.setTime(c.time); fx.light(world.time, world.time.fx); fx.wet = world.time.wet || 0; weather.set(world.time); } else world.bakeStatic(); if (held && state === 'travel') state = held; if (course !== c) return;
   place(0); flags(); void quiet; if (far) { tick(1 / 60, true); C.cut = true; await new Promise((r) => setTimeout(r, 60)); $('#load').classList.add('gone'); last = performance.now(); }
 }
 function flags() { world.flagState(course, run.cp); $$('#cps i').forEach((e, i) => e.classList.toggle('on', i < run.cp)); }
 function place(i) { crashT = 0; rag.p = null; sim.t = run.t; sim.live = false; sim.spawn(course.cps[i] || 0); accum = 0; for (let k = 0; k < 90; k++) { sim.t = run.t; sim.hold = true; sim.step({ thr: 0, brk: 0.35, lean: 0, hop: false }); } sim.hold = false; sim.live = true; sim.t = run.t; sim.bike.events.length = 0; A = B = snap(); movers.update(); C.cut = true; $('#crash').classList.remove('on'); rider.trick = null; }
 async function start(c) {
   if (!career.isOpen(c, opts.free)) { nope(); return; }
-  ev = heat = null; await setCourse(c); launch(c.name);
+  ev = heat = party = null; await setCourse(c); launch(c.name);
 }
 // ---- stadium cups
 const teamOf = (h) => TEAMS[h[1]], nextHeat = (Cu) => Math.min(career.d.cups[Cu.id] || 0, 3) % 3;
 async function startHeat(Cu, i = nextHeat(Cu)) {
-  if (!opts.free && career.level < Cu.need) { nope(); return; } const h = Cu.heats[i], c = COURSES.find((q) => q.id === h[0]), G = runs[c.id]; ev = null; heat = null; await setCourse(c); const T = teamOf(h); await racer(h[1]);
+  if (!opts.free && career.level < Cu.need) { nope(); return; } const h = Cu.heats[i], c = COURSES.find((q) => q.id === h[0]), G = runs[c.id]; ev = null; heat = party = null; await setCourse(c); const T = teamOf(h); await racer(h[1]);
   heat = { cup: Cu, i, h, team: T, G: G ? paced(G, h[2]) : { t: c.end / 9, rec: [] } }; launch(`${Cu.name}, ${HEAT[i]}`); say(HEAT[i], `against ${T.name}`); $('#hint').classList.remove('on'); C.arena = 1;
 }
 const HEAT = ['Quarter-final', 'Semi-final', 'Final'];
@@ -127,7 +128,7 @@ function nope() { audio.play('ui_click', 0.5, 0.6); const e = $('#dlock'); e.cla
 function launch(name) {
   state = 'play'; document.body.dataset.state = 'play'; show(null); audio.start && audio.start(); $('#cname').textContent = name; bar(); document.body.classList.toggle('event', !!ev); restart(true); $('#hint').classList.add('on'); setTimeout(() => $('#hint').classList.remove('on'), 9000); canvas.focus();
 }
-async function startEvent(E) { const c = COURSES.find((q) => q.id === E.course); ev = E; heat = null; await setCourse(c); launch(E.name); }
+async function startEvent(E) { const c = COURSES.find((q) => q.id === E.course); ev = E; heat = party = null; await setCourse(c); launch(E.name); }
 /** One physics step of a lesson or game: hands the state to its rule and books the result. */
 function eventStep() {
   const b = sim.bike, q = run.st; if (run.done || run.evEnd) return; const p = crashT && rag.p ? rag.p.hips : null, v = p ? rag.vel() : null, r = ev.tick({ x: B.x, y: B.y, vx: b.vx, b, st: q, c: course, t: run.t, h: H, crash: crashT, body: p ? course.local(p.x, p.z)[0] : 0, still: v ? Math.hypot(v.x, v.y, v.z) < 0.7 : false });
@@ -145,16 +146,40 @@ function swapBike() { sim = new Sim(course, bikeNow()); movers.bind(sim); place(
 function toCheckpoint() { if (state !== 'play' || run.done || !run.live) return; if (ev) { restart(); return; } run.faults++; run.booms.clear(); place(run.cp); slowT = 0; hud(true); }
 function pause() { if (state !== 'play') return; state = 'pause'; document.body.dataset.state = 'pause'; show('pause'); audio.volume(opts.volume * 0.25); $('#pname').textContent = course.name; }
 function resume() { state = 'play'; document.body.dataset.state = 'play'; show(null); audio.volume(opts.volume); canvas.focus(); }
-function menu() { state = 'menu'; ev = heat = null; document.body.dataset.state = 'menu'; Object.assign(run, { t: 0, faults: 0, cp: 0, live: false, done: 0 }); place(0); flags(); list(); show('menu'); audio.volume(opts.volume); C.fly = 0; $('#count').className = ''; }
+function menu() { if (party) { party = null; applyPaint(); } if (editor) editor.leave(); state = 'menu'; ev = heat = null; document.body.dataset.state = 'menu'; Object.assign(run, { t: 0, faults: 0, cp: 0, live: false, done: 0 }); place(0); flags(); list(); show('menu'); audio.volume(opts.volume); C.fly = 0; $('#count').className = ''; }
 function show(id) { $$('.panel').forEach((p) => p.classList.toggle('on', p.id === id)); if (id && padOn) setTimeout(() => { const a = document.activeElement; if (!a || !a.closest('.panel.on')) nav(0, 1); }, 30); }
 /** Result screen: what earned experience, the level bar, what it opened. */
 function result(rows) {
   const box = $('#overxp'); box.innerHTML = ''; let n = 0; for (const [a, x] of rows) { n += x; const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = a; b.textContent = `+${x} XP`; li.append(s, b); box.append(li); }
   const news = career.give(n, RIDES), L = career.bar; $('#overlvl').textContent = `Level ${L.n}`; $('#overbar').style.transform = `scaleX(${L.have / L.need})`; $('#overneed').textContent = `${L.need - L.have} XP to level ${L.n + 1}`; $('#overnews').textContent = news.length ? news.join('. ') + '.' : '';
 }
+// ---- the track editor and the riders' own tracks
+let editor = null, pickM = null; const myTracks = () => (editor ? editor.list : (store.get('tracks', []) || []).map(clean).filter(Boolean));
+let showing = Promise.resolve(); const edit = { s: 0, on: 0 };
+function editTrack(t) {
+  editor ||= new Editor($('#edit'), { store, look: (s) => { edit.s = s; }, leave: () => { pickM = editor.t.id; tab = 'mine'; menu(); }, ride: (T, c) => rideMine(T, c), show: (c) => { showing = showing.catch(() => 0).then(async () => { if (state !== 'edit' || editor.c !== c || course === c) return; await setCourse(c); $('#load').classList.add('gone'); }); } });
+  state = 'edit'; document.body.dataset.state = 'edit'; ev = heat = party = null; show('edit'); if (t) editor.t = editor.list.find((q) => q.id === t.id) || editor.t; C.cut = true; editor.enter();
+}
+async function rideMine(t, c = build(t)) { if (editor) editor.leave(); ev = heat = party = null; pickM = t.id; tab = 'mine'; await showing.catch(() => 0); await setCourse(c); launch(t.name || 'Track'); }
+function finishMine() {
+  const t = Math.round(run.t * 100) / 100, o = best[course.id], nb = !o || run.faults < o.f || (run.faults === o.f && t < o.t); if (nb) { best[course.id] = { t, f: run.faults, m: 1 }; ghosts[course.id] = { t, rec: run.rec.slice(0, 6000) }; store.set('best', best); }
+  $('#overm').textContent = 'Finished'; $('#overm').dataset.m = 0; $('#overt').textContent = tm(t); $('#overf').textContent = faultText(run.faults); $('#overn').textContent = nb ? (o ? 'New best run' : 'First finish') : `Best ${tm(o.t)}, ${faultText(o.f).toLowerCase()}`; $('#overgoal').textContent = ''; result([['Rode your own track', 10]]); $('#overnext').hidden = false; $('#overnext').firstChild.textContent = 'Back to the editor';
+}
+const faultText = (f) => (f === 0 ? 'No faults' : f === 1 ? '1 fault' : f + ' faults');
+// ---- party: two to four riders share the bike, one after the other
+async function startParty() {
+  const N = $$('#party input[type=text]').map((e) => e.value.trim().slice(0, 14)).filter(Boolean); if (N.length < 2) { $('#pmsg').textContent = 'Fill in at least two names.'; return; } store.set('party', N); const r = Number($('#prounds').value), pl = $('#pplace').value, L = (pl === 'arena' ? COURSES.filter((c) => c.place === 'arena') : RIDES.filter((c) => (pl === 'all' || c.place === pl) && c.level <= Number($('#plevel').value))).slice(); const pickL = []; while (pickL.length < r && L.length) pickL.push(L.splice(Math.floor(Math.random() * L.length), 1)[0]);
+  pickL.sort((a, b) => a.level - b.level || (a.place < b.place ? -1 : 1)); if (!pickL.length) { $('#pmsg').textContent = 'No course there is that easy. Allow harder ones.'; return; } party = { N, L: pickL, r: 0, i: 0, pts: N.map(() => 0), res: [] }; partyTurn();
+}
+async function partyTurn() { const P = party, c = P.L[P.r], n = P.N[(P.i + P.r) % P.N.length]; ev = heat = null; await setCourse(c); if (party !== P) return; const k = PAINTS.length, a = [0, 3, 1, 5][(P.i + P.r) % P.N.length] % k; for (const q of ['bike', 'kit']) { paint[q].uPA.value.set(PAINTS[a][1]); paint[q].uPB.value.set(PAINTS[a][2]); } launch(`${n}, round ${P.r + 1} of ${P.L.length}`); say(n, c.name); }
+function finishParty() {
+  const P = party, t = Math.round(run.t * 100) / 100, me = (P.i + P.r) % P.N.length; P.res.push({ n: me, t, f: run.faults }); P.i++; const all = P.i === P.N.length, S = [...P.res].sort((a, b) => a.f - b.f || a.t - b.t); if (all) S.forEach((q, i) => { P.pts[q.n] += P.N.length - i; }); const last = all && P.r === P.L.length - 1, T = P.N.map((n, i) => ({ n, p: P.pts[i] })).sort((a, b) => b.p - a.p), tie = last && T[0].p === T[1].p;
+  $('#overm').textContent = last ? (tie ? 'A draw' : `${T[0].n} wins`) : P.N[me]; $('#overm').dataset.m = last ? 3 : 0; $('#overt').textContent = tm(t); $('#overf').textContent = faultText(run.faults); $('#overn').textContent = last ? '' : all ? `Round ${P.r + 1} is over` : `${P.i} of ${P.N.length} have ridden`; $('#overgoal').textContent = 'Fewest faults first, then the fastest time.';
+  const rows = last || all ? T.map((q) => { const r = S.find((s) => P.N[s.n] === q.n); return [`${q.n}: ${tm(r.t)}, ${faultText(r.f).toLowerCase()}`, `${q.p} ${q.p === 1 ? 'point' : 'points'}`]; }) : S.map((q) => [P.N[q.n], `${tm(q.t)}, ${faultText(q.f).toLowerCase()}`]); result([]); const box = $('#overxp'); for (const [a, b] of rows) { const li = el('li'); li.append(el('span', '', a), el('b', '', b)); box.append(li); } $('#overnext').hidden = last; if (all && !last) { P.r++; P.i = 0; P.res = []; } if (!last) $('#overnext').firstChild.textContent = `${P.N[(P.i + P.r) % P.N.length]} rides next`; $('#overre').hidden = true; if (last) P.end = true;
+}
 function finish() {
   run.done = 0.001; const t = Math.round(run.t * 100) / 100, m = medalFor(course, t, run.faults), o = best[course.id], nb = !o || run.faults < o.f || (run.faults === o.f && t < o.t); cheer = 1; slowT = 1.1; audio.play('crowd_cheer_1', 1); audio.play('trick_ding', 0.7); audio.play('land_thud_3', 0.8, 0.5);
-  for (const q of [-2.4, 3.6]) boomAt(course.end + 0.6, q, 0.8); if (heat) { finishHeat(); return; }
+  for (const q of [-2.4, 3.6]) boomAt(course.end + 0.6, q, 0.8); $('#overre').hidden = false; if (heat) { finishHeat(); return; } if (party) { finishParty(); return; } if (course.custom) { finishMine(); return; }
   if (nb) { best[course.id] = { t, f: run.faults, m: Math.max(m, o ? o.m : 0) }; const g = run.rec.slice(0, 6000); ghosts[course.id] = { t, rec: g }; store.set('ghost.' + course.id, ghosts[course.id]); } else if (m > o.m) o.m = m; store.set('best', best);
   const T = targets(course), rv = runs[course.id]; $('#overm').textContent = MEDALS[m]; $('#overm').dataset.m = m; $('#overt').textContent = tm(t); $('#overf').textContent = run.faults === 0 ? 'No faults' : run.faults === 1 ? '1 fault' : run.faults + ' faults'; $('#overn').textContent = nb ? (o ? 'New best run' : 'First finish') : `Best ${tm(o.t)}, ${o.f} faults`;
   $('#overgoal').textContent = m === 4 ? (rv ? (t < rv.t ? `You beat Vanta by ${(rv.t - t).toFixed(2)} s.` : `Vanta is still ${(t - rv.t).toFixed(2)} s ahead.`) : '') : `${MEDALS[m + 1]}: ${m === 1 ? 'at most 5 faults' : 'no faults'}, under ${tm(T[m + 1])}`;
@@ -238,7 +263,8 @@ const C = { s: 0, y: 0, q: 0, d: 13, yaw: 0.2, h: 2, cut: true, intro: 0, fly: 0
 function nextCam() { opts.cam = (opts.cam + 1) % 3; store.set('opts', opts); say(CAMS[opts.cam] + ' camera', '', 'quiet'); }
 function camera(dt, s, body) {
   const W = (a, q, y) => V(...course.world(a, q, y)), X = body ? body : null, [bs, bq] = X ? course.local(X.x, X.z) : [s.x, s.q], by = X ? X.y - course.at[3] : s.y + 0.95, vx = crashT ? 0 : sim.bike.vx || 0, sp = Math.abs(vx); let pos, at, fov = 36;
-  if (state === 'menu') { // along the course from the finish to the start, then around the bike
+  if (state === 'edit') { edit.x = C.cut ? edit.s : damp(edit.x, edit.s, 5, dt); const g = clamp(edit.x, 0, course.end), y = course.profile(g), w = Math.sin(time * 0.12) * 1.6, d = 17; post.focus(d, 9, 0); pos = W(edit.x - 5 + w, -d, y + 5.6); at = W(edit.x, 0.6, y - 2.6); fov = 42; }
+  else if (state === 'menu') { // along the course from the finish to the start, then around the bike
     C.fly += dt; const T = 3.2, u = clamp(C.fly / T, 0, 1), e = smooth(0, 1, u), a = lerp(16, 0, e), gy = course.profile(clamp(a, 0, course.end)), w = smooth(0.25, 1, u), z = time * 0.10, wide = cam.aspect > 1.1 ? 1 : 0;
     const p0 = W(a + 3, -15.5, Math.max(gy, course.slope * a) + 4.6), l0 = W(a - 4, 1.5, gy + 1.3), p1 = W(1.9 + Math.sin(z) * 0.8, -5.6, 1.35 + Math.sin(z * 0.7) * 0.2), l1 = W(0.05, 0, 0.72); pos = p0.lerp(p1, w); at = l0.lerp(l1, w); fov = lerp(44, 40, w); post.focus(pos.distanceTo(W(0, 0, 0.9)), 2.2, w > 0.9 && tier.fine ? 1.4 : 0); C.cut ||= C.fly < dt * 2;
   } else {
@@ -289,26 +315,32 @@ function profile(c) { const n = 200, P = []; let lo = 1e9, hi = -1e9; for (let i
 let pick = null, pickT = 0, tab = null;
 const el = (t, cls, text) => { const e = document.createElement(t); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 let pickE = null, pickC = null;
-const tabs = () => [...Object.keys(PLACES).filter((id) => RIDES.some((c) => c.place === id)), 'arena', 'events'];
-function showTab(id) { if (tab === id) return; tab = id; if (id === 'events') { pickE ||= LESSONS.find((q) => !career.d.school[q.id]) || GAMES[0]; list(); } else if (id === 'arena') { pickC ||= CUPS.find((q) => (career.d.cups[q.id] || 0) < 3) || CUPS[0]; chooseCup(pickC); } else { const C2 = RIDES.filter((c) => c.place === id); choose(C2.find((c) => !best[c.id] && career.isOpen(c, opts.free)) || C2[0]); } }
+const tabs = () => [...Object.keys(PLACES).filter((id) => RIDES.some((c) => c.place === id)), 'arena', 'events', 'mine'];
+function showTab(id) { if (tab === id) return; tab = id; if (id === 'events') { pickE ||= LESSONS.find((q) => !career.d.school[q.id]) || GAMES[0]; list(); } else if (id === 'mine') { const T = myTracks(); pickM = (T.find((t) => t.id === pickM) || T[0] || {}).id; list(); showMine(); } else if (id === 'arena') { pickC ||= CUPS.find((q) => (career.d.cups[q.id] || 0) < 3) || CUPS[0]; chooseCup(pickC); } else { const C2 = RIDES.filter((c) => c.place === id); choose(C2.find((c) => !best[c.id] && career.isOpen(c, opts.free)) || C2[0]); } }
 function row(L, cur, data, name, medal, right, shut) { const b = el('button', (cur ? 'sel' : '') + (shut ? ' shut' : '')); b.type = 'button'; Object.assign(b.dataset, data); const i = el('i', 'medal'); i.dataset.m = medal; b.append(i, el('span', '', name), el('small', '', right)); L.append(b); return b; }
 function list() {
-  const cur = pick || course; tab ||= RIDES.includes(cur) ? cur.place : cur.place === 'arena' ? 'arena' : 'events'; const T = $('#places'); if (!T.children.length) for (const id of tabs()) { const b = el('button', '', id === 'events' ? 'Events' : id === 'arena' ? 'Stadium' : PLACES[id].name); b.type = 'button'; b.dataset.place = id; b.addEventListener('click', () => showTab(id)); T.append(b); }
+  const cur = pick || course; tab ||= cur.custom ? 'mine' : RIDES.includes(cur) ? cur.place : cur.place === 'arena' ? 'arena' : 'events'; const T = $('#places'); if (!T.children.length) for (const id of tabs()) { const b = el('button', '', { events: 'Events', arena: 'Stadium', mine: 'My tracks' }[id] || PLACES[id].name); b.type = 'button'; b.dataset.place = id; b.addEventListener('click', () => showTab(id)); T.append(b); }
   for (const b of T.children) b.setAttribute('aria-pressed', String(b.dataset.place === tab));
   const L = $('#courses'), had = L.contains(document.activeElement) ? document.activeElement.dataset.id : null; L.innerHTML = '';
   if (tab === 'events') {
     const put = (E, m, right) => { const b = row(L, E === pickE, { id: E.id }, E.name, m, right); const pickIt = () => { if (pickE === E) return; pickE = E; pickT = performance.now(); list(); }; b.addEventListener('focus', pickIt); b.addEventListener('click', () => { if (pickE === E && performance.now() - pickT > 350) startEvent(E); else pickIt(); }); };
     L.append(el('h3', '', 'Riding school')); LESSONS.forEach((E, i) => put(E, career.d.school[E.id] ? 3 : 0, `Lesson ${i + 1}`)); L.append(el('h3', '', 'Skill games')); for (const E of GAMES) { const v = career.d.games[E.id]; put(E, v ? medalOf(E, v) : 0, v ? showScore(E, v) : ''); }
+  } else if (tab === 'mine') { const T = myTracks(); for (const t of T) { const b = row(L, t.id === pickM, { id: t.id }, t.name, 0, PLACES[t.place].name); b.addEventListener('focus', () => { if (pickM !== t.id) { pickT = performance.now(); pickM = t.id; list(); showMine(); } }); b.addEventListener('click', () => { if (pickM === t.id && performance.now() - pickT > 350) rideMine(t); }); } const n = row(L, false, { id: 'new' }, T.length ? 'Open the editor' : 'Build your first track', 0, ''); n.addEventListener('click', () => editTrack(T.find((t) => t.id === pickM)));
   } else if (tab === 'arena') { pickC ||= CUPS[0]; for (const Cu of CUPS) { const n = career.d.cups[Cu.id] || 0, open = opts.free || career.level >= Cu.need, b = row(L, Cu === pickC, { id: Cu.id }, Cu.name, n > 2 ? 3 : 0, open ? (n > 2 ? 'Won' : `${n} of 3`) : `Level ${Cu.need}`, !open); b.addEventListener('focus', () => { if (pickC !== Cu) chooseCup(Cu); }); b.addEventListener('click', () => { if (pickC === Cu && performance.now() - pickT > 350) startHeat(Cu); else chooseCup(Cu); }); }
   } else for (const c of RIDES.filter((q) => q.place === tab)) { const r = best[c.id], open = career.isOpen(c, opts.free), b = row(L, c === cur, { id: c.id }, c.name, r ? r.m : 0, !open ? `Level ${career.need(c)}` : r ? tm(r.t) : LEVELS[c.level], !open); b.addEventListener('focus', () => { if (pick !== c) choose(c); }); b.addEventListener('click', () => { if (pick === c && performance.now() - pickT > 350) start(c); else choose(c); }); }
   if (had) { const f = [...L.children].find((b) => b.dataset.id === had); if (f) f.focus(); }
-  const n = Object.values(best).filter((r) => r.m > 0).length, B0 = career.bar; $('#lvl').textContent = `Level ${B0.n}`; $('#lvlbar').style.transform = `scaleX(${B0.have / B0.need})`; $('#medaln').textContent = `${n} of ${RIDES.length} courses finished`; if (tab === 'events') detailE(pickE); else if (tab === 'arena') detailC(pickC); else detail(RIDES.includes(cur) ? cur : RIDES.find((c) => c.place === tab));
+  const n = Object.values(best).filter((r) => r.m > 0).length, B0 = career.bar; $('#lvl').textContent = `Level ${B0.n}`; $('#lvlbar').style.transform = `scaleX(${B0.have / B0.need})`; $('#medaln').textContent = `${n} of ${RIDES.length} courses finished`; if (tab === 'events') detailE(pickE); else if (tab === 'mine') detailM(); else if (tab === 'arena') detailC(pickC); else detail(RIDES.includes(cur) ? cur : RIDES.find((c) => c.place === tab));
 }
 function detailE(E) {
   $('#dname').textContent = E.name; $('#dlevel').textContent = E.type === 'lesson' ? `Riding school, lesson ${LESSONS.indexOf(E) + 1} of ${LESSONS.length}` : `Skill game, on the ${bikeNow().name}`; $('#dtip').textContent = E.text || E.about; $('#dprof').innerHTML = profile(COURSES.find((c) => c.id === E.course)); $('#dt').innerHTML = ''; const v = career.d.games[E.id] || 0;
   if (E.goals) for (const m of [4, 3, 2, 1]) { const li = el('li', v >= E.goals[m - 1] ? 'got' : ''), i = el('i', 'medal'); i.dataset.m = m; li.append(i, el('span', '', showScore(E, E.goals[m - 1]))); $('#dt').append(li); }
   $('#dc').innerHTML = ''; $('#dch').hidden = true; $('#dlock').hidden = true; $('#dgo').disabled = false;
 }
+function detailM() {
+  const t = myTracks().find((q) => q.id === pickM); for (const s of ['#dt', '#dc']) $(s).innerHTML = ''; $('#dch').hidden = true; $('#dlock').hidden = true; $('#dgo').disabled = false; if (!t) { $('#dname').textContent = 'Track editor'; $('#dlevel').textContent = 'Lay your own course'; $('#dprof').innerHTML = ''; $('#dtip').textContent = 'Put kickers, gaps, loops, lifts and boulders in a row, watch them appear on the ground, ride them, and send the code to a friend.'; return; }
+  const c = build(t), o = best[c.id]; $('#dname').textContent = t.name; $('#dlevel').textContent = `${PLACES[t.place].name}, ${c.end.toFixed(0)} m`; $('#dprof').innerHTML = profile(c); $('#dtip').textContent = o ? `Best run ${tm(o.t)}, ${faultText(o.f).toLowerCase()}` : 'Not finished yet';
+}
+function showMine() { const t = myTracks().find((q) => q.id === pickM); if (t) show2(build(t)); }
 function detailC(Cu) {
   const n = career.d.cups[Cu.id] || 0, i = nextHeat(Cu), open = opts.free || career.level >= Cu.need, c = COURSES.find((q) => q.id === Cu.heats[i][0]); $('#dname').textContent = Cu.name; $('#dlevel').textContent = `${n > 2 ? 'Won. Ride it again from the' : 'Next: the'} ${HEAT[i].toLowerCase()}, on ${c.name}`; $('#dtip').textContent = Cu.about; $('#dprof').innerHTML = profile(c); $('#dt').innerHTML = '';
   Cu.heats.forEach((h, k) => { const li = el('li', k < n ? 'got' : ''), m = el('i', 'medal'); m.dataset.m = k < n ? 3 : 0; li.append(m, el('span', '', `${HEAT[k]}: ${teamOf(h).name}`)); $('#dt').append(li); }); $('#dc').innerHTML = ''; $('#dch').hidden = true; $('#dlock').hidden = open; $('#dlock').textContent = open ? '' : `Opens at rider level ${Cu.need}. You are at level ${career.level}.`; $('#dgo').disabled = !open;
@@ -322,13 +354,13 @@ function detail(c) {
 }
 let pickN = 0; function choose(c) { if (pick !== c) pickT = performance.now(); pick = c; tab = c.place; list(); show2(c); }
 /** Brings the chosen course on screen behind the menu once the choice has settled. */
-function show2(c) { const n = ++pickN; clearTimeout(choose.t); choose.t = setTimeout(async () => { if (state === 'menu' && n === pickN && course !== c) { await setCourse(c); C.fly = 0; C.cut = true; } }, 180); }
+function show2(c) { const n = ++pickN; clearTimeout(choose.t); choose.t = setTimeout(async () => { if (state === 'menu' && n === pickN && course !== c && course.id !== c.id) { await setCourse(c); C.fly = 0; C.cut = true; } }, 180); }
 const PAINTS = [['Factory', 0x0a36cf, 0xd4ff12], ['Ember', 0xb3080c, 0xffc21a], ['Violet', 0x4a12b8, 0x2ff0d0], ['Lagoon', 0x007f8c, 0xff6a13], ['Solar', 0xf2a900, 0x101319], ['Rose', 0xe0156f, 0x7fe3ff], ['Stealth', 0x0e1014, 0xff4a12], ['Frost', 0x8fb4c9, 0x0a36cf]];
 function applyPaint() { for (const k of ['bike', 'kit']) { const p = PAINTS[opts[k + 'Paint'] | 0] || PAINTS[0]; paint[k].uPA.value.set(p[1]); paint[k].uPB.value.set(p[2]); } }
 function garage() { show('garage'); const G = $('#g-model'); G.innerHTML = ''; const top = { pull: 2150 / 121, top: 19.8, hop: 1.14, calm: 1.5 }; for (const b of BIKES) { const open = career.bikeOpen(b, opts.free), e = el('button', 'model'); e.type = 'button'; e.disabled = !open; e.setAttribute('aria-pressed', String(bikeNow() === b)); e.append(el('strong', '', b.name), el('small', '', open ? b.about : `Opens at rider level ${b.need}`)); const S = el('span', 'stats'); for (const [n, v] of [['Pull', b.pull / b.m / top.pull], ['Speed', b.top / top.top], ['Hop', b.hop / top.hop], ['Calm', b.calm / top.calm]]) { const r = el('span'), i = el('i'); i.style.setProperty('--v', v.toFixed(3)); r.append(n, i); S.append(r); } e.append(S); e.addEventListener('click', () => { opts.bike = b.id; store.set('opts', opts); swapBike(); garage(); [...G.children].find((q) => q.getAttribute('aria-pressed') === 'true')?.focus(); }); G.append(e); }
   for (const k of ['bike', 'kit']) { const box = $('#g-' + k); box.innerHTML = ''; PAINTS.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.setAttribute('aria-pressed', String((opts[k + 'Paint'] | 0) === i)); const c = document.createElement('i'), h = (v) => '#' + v.toString(16).padStart(6, '0'); c.style.background = `linear-gradient(115deg,${h(p[1])} 62%,${h(p[2])} 62%)`; b.append(c, p[0]); b.addEventListener('click', () => { opts[k + 'Paint'] = i; store.set('opts', opts); applyPaint(); garage(); box.isConnected && $('#g-' + k).children[i].focus(); }); box.append(b); }); } }
 let back = 'menu'; const open = (id) => () => { const on = $('.panel.on'); back = on ? on.id : 'menu'; show(id); };
-const go = { ride: () => (tab === 'events' ? startEvent(pickE) : tab === 'arena' ? startHeat(pickC) : start(pick || course)), resume, menu, restart: () => { audio.volume(opts.volume); if (ev) startEvent(ev); else if (heat) startHeat(heat.cup, heat.i); else start(course); }, next: () => { if (heat) { startHeat(heat.cup, heat.i + 1); return; } const c = RIDES[Math.min(RIDES.length - 1, RIDES.indexOf(course) + 1)]; pick = c; if (career.isOpen(c, opts.free)) start(c); else { menu(); choose(c); } }, garage: () => { back = 'menu'; garage(); }, settings: () => { sync(); open('settings')(); }, controls: open('controls'), credits: open('credits'), back: () => { const on = $('.panel.on'); if (on && !['menu', 'pause', 'over'].includes(on.id)) show(back); }, full: () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } };
+const go = { ride: () => (tab === 'mine' ? (myTracks().find((t) => t.id === pickM) ? rideMine(myTracks().find((t) => t.id === pickM)) : editTrack()) : tab === 'events' ? startEvent(pickE) : tab === 'arena' ? startHeat(pickC) : start(pick || course)), resume, menu, restart: () => { audio.volume(opts.volume); if (ev) startEvent(ev); else if (heat) startHeat(heat.cup, heat.i); else if (party) partyTurn(); else if (course.custom) rideMine(myTracks().find((t) => t.id === course.custom) || {}, course); else start(course); }, party: () => { back = 'menu'; const N = store.get('party', []); $$('#party input[type=text]').forEach((e, i) => { if (!e.value) e.value = N[i] || ''; }); $('#pmsg').textContent = ''; show('party'); }, partygo: startParty, next: () => { if (party) { partyTurn(); return; } if (course.custom) { editTrack({ id: course.custom }); return; } if (heat) { startHeat(heat.cup, heat.i + 1); return; } const c = RIDES[Math.min(RIDES.length - 1, RIDES.indexOf(course) + 1)]; pick = c; if (career.isOpen(c, opts.free)) start(c); else { menu(); choose(c); } }, garage: () => { back = 'menu'; garage(); }, settings: () => { sync(); open('settings')(); }, controls: open('controls'), credits: open('credits'), back: () => { const on = $('.panel.on'); if (state === 'edit') { editor.h.leave(); return; } if (on && !['menu', 'pause', 'over'].includes(on.id)) show(back); }, full: () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } };
 function sync() { for (const e of $$('[data-opt]')) { const k = e.dataset.opt; if (e.type === 'checkbox') e.checked = !!opts[k]; else e.value = opts[k]; } }
 function wire() {
   $$('[data-go]').forEach((b) => b.addEventListener('click', () => { audio.start && audio.start(); go[b.dataset.go](); })); $('#reload').addEventListener('click', () => location.reload());
@@ -344,7 +376,7 @@ async function boot() {
     await Promise.all([op, model.load(), rider.load().catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => rider.load()))]); const min = tier.fine ? 0.018 : 0.05; model.root.updateMatrixWorld(true); model.root.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.castShadow) return; const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); if (g.boundingSphere.radius * m.getWorldScale(V()).x < min) m.castShadow = false; });
     fx = new FX(scene, field, tier); fire = new Fire(scene); weather = new Weather(scene, field, audio, tier); post = new Post(renderer, scene, cam, tier, { WetReflect, AirPass }); post.mb.k = 0.3; post.mb.uniforms.get('uKeepR').value.set(3, 8); resize(); wire(); hint(); sync(); fx.tint = PLACES[c.place].tint; fx.clods.material.color.set(PLACES[c.place].clod || 0x6b3a20); pick = c; await setCourse(c); $('#loadmsg').textContent = 'Compiling shaders'; bar(); menu(); await new Promise((r) => setTimeout(r, 30)); tick(1 / 60, true); $('#load').classList.add('gone'); last = performance.now(); if (!Q.has('manual')) requestAnimationFrame(frame);
     if (!Q.has('manual')) setTimeout(() => loadGhost().catch((e) => console.warn('ghost', e)), 1500);
-    window.DT = { COURSES, PLACES, get state() { return state; }, get sim() { return sim; }, get B() { return B; }, get crash() { return crashT; }, get course() { return course; }, get ghost() { return ghost; }, loadGhost, runs, best, run, inp, key, tick, start, setCourse, restart, toCheckpoint, menu, bail, startEvent, EVENTS, startHeat, CUPS, racer, get heat() { return heat; }, get cheer() { return cheer; }, set cheer(v) { cheer = v; }, get ev() { return ev; }, career, deals, store, pause, C, cam, get world() { return world; }, get field() { return field; }, model, rider, rag, fx, fire, post, weather, scene, renderer, opts, go, THREE, targets, place: (i) => { run.cp = i; place(i); flags(); } };
+    window.DT = { COURSES, PLACES, get state() { return state; }, get sim() { return sim; }, get B() { return B; }, get crash() { return crashT; }, get course() { return course; }, get ghost() { return ghost; }, loadGhost, runs, best, run, inp, key, tick, start, setCourse, restart, toCheckpoint, menu, bail, startEvent, EVENTS, startHeat, CUPS, racer, editTrack, rideMine, startParty, get party() { return party; }, get editor() { return editor; }, get heat() { return heat; }, get cheer() { return cheer; }, set cheer(v) { cheer = v; }, get ev() { return ev; }, career, deals, store, pause, C, cam, get world() { return world; }, get field() { return field; }, model, rider, rag, fx, fire, post, weather, scene, renderer, opts, go, THREE, targets, place: (i) => { run.cp = i; place(i); flags(); } };
   } catch (e) { console.error(e); fail('Loading failed: ' + e.message); }
 }
 void json; addEventListener('resize', () => { if (renderer) resize(); }); addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
