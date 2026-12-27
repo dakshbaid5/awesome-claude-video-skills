@@ -17,12 +17,15 @@ export function statsOf(rec) { let air = 0, big = 0, now = 0; for (const r of re
 /** Fresh tally for a run. */
 export const tally = () => ({ back: 0, front: 0, wheel: 0, air: 0, big: 0, brk: 0, hops: 0 });
 
+/** Courses whose usual contract bike has not been shown to get through: another bike, or a time to beat in its place. */
+const RIDE = { forge: 'pico', steel: null, cable: null };
 const half = (v) => Math.max(1, Math.round(v * 2) / 2);
 /** Three contracts for a course. gapMax: widest jump, which decides whether there is room for a flip. */
 export function contractsFor(c, ghost, gold, order) {
   const wide = c.gapMax || 0, S = ghost ? statsOf(ghost.rec) : { air: 4, big: 1 }, out = [], lim = [3, 4, 6, 10, 20][c.level], xp = 60 + 25 * c.level;
   if (wide >= 7) { const front = order % 3 === 2; out.push({ id: 'flip', text: front ? 'Land a front flip and finish' : 'Land a backflip and finish', test: (r) => (front ? r.front : r.back) >= 1 }); } else { const m = 12 + (order % 3) * 4; out.push({ id: 'wheel', text: `Ride ${m} m on the back wheel in one go`, test: (r) => r.wheel >= m }); }
-  const b = BIKES[c.level < 2 ? 0 : order % 2 ? 2 : 3]; out.push({ id: 'bike', text: `Finish on the ${b.name} with at most ${lim} faults`, test: (r) => r.bike === b.id && r.f <= lim });
+  const want = c.id in RIDE ? RIDE[c.id] : BIKES[c.level < 2 ? 0 : order % 2 ? 2 : 3].id, b = BIKES.find((q) => q.id === want);
+  if (b) out.push({ id: 'bike', text: `Finish on the ${b.name} with at most ${lim} faults`, test: (r) => r.bike === b.id && r.f <= lim }); else out.push({ id: 'pace', text: `Finish in ${Math.ceil(gold * 1.15)} s, faults allowed`, test: (r) => r.t <= Math.ceil(gold * 1.15) });
   const air = half(S.air * 0.75); [
     () => out.push({ id: 'air', text: `Spend ${air.toFixed(1)} s in the air, with at most ${lim} faults`, test: (r) => r.air >= air && r.f <= lim }),
     () => out.push({ id: 'pace', text: `Finish in ${Math.ceil(gold * 1.15)} s, faults allowed`, test: (r) => r.t <= Math.ceil(gold * 1.15) }),

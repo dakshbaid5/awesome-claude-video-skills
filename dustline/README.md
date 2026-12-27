@@ -76,3 +76,10 @@ Open http://localhost:8000 in a desktop browser with a real graphics card. Chrom
 Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics level.
 
 See [CREDITS.md](CREDITS.md) for sources and licences.
+
+### Paint, rider and camera (Trials)
+
+- `js/trials/paint.js`: twenty paint schemes for the bike and the riding gear. Eight are open from the start; the rest are earned by rider level, medals or cups. The patterns themselves are drawn in the shader (`PATTERN` in `js/bike.js`).
+- `js/trials/contact.js`: soft contact shadows under the tyres.
+- `shots()` in `js/trials/game.js` reads each course's shape once and decides how far back, how high and from what angle every stretch is filmed.
+- The contract that names a bike has been ridden on that bike by the test rider on every course that has one.
