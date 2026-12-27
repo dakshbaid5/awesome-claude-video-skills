@@ -12,7 +12,7 @@ const RIDER_M = 64;
 export const BIKES = [
   { id: 'k125', name: 'Kora 125', about: 'Light and forgiving. Mild engine, settles by itself in the air.', m: 98, I: 13, pull: 1330, top: 14.2, lean: 0.92, hop: 0.96, grip: 1.05, calm: 1.5, pitch: 1.12, need: 0 },
   { id: 'k250', name: 'Kora 250', about: 'The all-rounder every medal time is set on.', m: 108, I: 13, pull: 1600, top: 16.5, lean: 1, hop: 1, grip: 1, calm: 1, pitch: 1, need: 0 },
-  { id: 'pico', name: 'Pico E', about: 'Electric. Very light, instant pull, hops highest, low top speed.', m: 82, I: 10, pull: 1560, top: 13.4, lean: 1.12, hop: 1.14, grip: 1.08, calm: 0.8, pitch: 1.7, need: 5 },
+  { id: 'pico', name: 'Pico E', about: 'Electric. Very light, instant pull, hops highest, low top speed.', m: 82, I: 10, pull: 1560, top: 13.4, lean: 1.12, hop: 1.14, grip: 1.08, calm: 0.8, pitch: 1.0, electric: true, need: 5 },
   { id: 'v450', name: 'Vanta 450', about: 'Huge pull and speed. Lifts the front wheel at every excuse.', m: 121, I: 16, pull: 2150, top: 19.8, lean: 0.96, hop: 0.95, grip: 1, calm: 0.85, pitch: 0.84, need: 10 },
 ];
 

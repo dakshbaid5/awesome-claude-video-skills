@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/addons/utils/BufferGeometryUtils.js';
 import { A, U, TIMES, patch, shareTexture as texture, rng, clamp, lerp, smooth } from '../shared.js';
+U.uMoon.value.setRGB(0.42, 0.50, 0.70); // softer than the open world's, so bare desert hills do not read as snow
 import { World } from '../world.js';
 import { Field } from '../field.js';
 import { plantTrees, pourLake, sowGrass } from './nature.js';

@@ -23,7 +23,7 @@ Object.assign(TIMES, {
     sky: 'sky_dawn', sun: [1.0, 0.62, 0.46], sunI: 7.2, env: 0.95, skyGain: 0.36, sat: 1.35, exposure: 0.76, haze: [0.42, 0.36, 0.50], hazeSun: [1.5, 0.85, 0.62], fog: 0.0005, disc: [34, 20, 12] },
   blizzard: { base: 'noon', sunU: 0.2531, ground: [0.36, 0.39, 0.44], fx: [0.50, 0.54, 0.60], shaft: [0, 0, 0], warm: 0, heat: 0, snow: 1, air: { den: 0.0100, top: 30, far: 120, sun: [0.05, 0.05, 0.06], amb: [0.44, 0.49, 0.56] },
     sky: 'sky_storm', sun: [0.88, 0.94, 1.0], sunI: 1.6, env: 1.35, skyGain: 1.15, exposure: 0.74, haze: [0.50, 0.55, 0.62], hazeSun: [0.54, 0.58, 0.64], fog: 0.0032, disc: [0, 0, 0] },
-  alpnight: { ...TIMES.night, ground: [0.060, 0.062, 0.072], heat: 0, snow: 0.42, exposure: 0.80, env: 1.6, air: { den: 0.0050, top: 9, far: 80, sun: [0, 0, 0], amb: [0.014, 0.019, 0.032] } },
+  alpnight: { ...TIMES.night, ground: [0.060, 0.062, 0.072], heat: 0, snow: 0.42, sunI: 5.6, exposure: 0.80, env: 1.7, air: { den: 0.0050, top: 9, far: 80, sun: [0, 0, 0], amb: [0.014, 0.019, 0.032] } },
   lakemist: { base: 'golden', sunU: 0.605, ground: [0.15, 0.17, 0.10], fx: [0.32, 0.34, 0.36], shaft: [1.1, 0.95, 0.75], warm: 0.3, heat: 0, air: { den: 0.026, top: 4.5, far: 150, sun: [1.5, 1.25, 0.95], amb: [0.34, 0.37, 0.41] },
     sky: 'sky_mist', sun: [1.0, 0.83, 0.62], sunI: 6.2, env: 0.95, skyGain: 0.72, sat: 1.2, exposure: 0.80, haze: [0.55, 0.60, 0.68], hazeSun: [1.5, 1.18, 0.85], fog: 0.0011, disc: [26, 21, 15] },
   lakenoon: { base: 'noon', sunU: 0.5951, ground: [0.20, 0.23, 0.11], fx: [0.40, 0.42, 0.46], shaft: [0.45, 0.45, 0.4], warm: 0.2, heat: 0,

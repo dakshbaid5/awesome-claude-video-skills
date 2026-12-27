@@ -234,5 +234,8 @@
  "thunder_far": {
   "file": "thunder_far.mp3",
   "gain": 0.9
+ },
+ "music": {
+  "len": 60
  }
 }

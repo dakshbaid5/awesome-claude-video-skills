@@ -6,11 +6,17 @@ The folder holds two games that share their models and terrain: Dustline (`index
 
 ## Dustline Trials
 
-Ten side-on courses over logs, containers, rope bridges, see-saws, boulders and loops, with checkpoints, faults, medals and a rival ghost. Each course has its own hour and weather (dawn, noon, golden hour, dusk, night, rain, storm). Open http://localhost:8000/trials.html.
+Twenty-seven side-on courses in four places: Red Canyon, Frostjoch (snow), Solvik Lake (forest and water) and Dustline Arena (stadium). Checkpoints, faults, medals, a rival ghost, and an hour and weather for each course. Open http://localhost:8000/trials.html.
+
+- **Career:** XP and levels open harder courses, bikes and paint; contracts set side goals.
+- **Bikes:** Kora 125, Kora 250, Pico E (electric), Vanta 450.
+- **Events:** riding school lessons and skill games. **Stadium:** four cups of three heats, two lanes, one rival.
+- **My tracks:** a track editor with 28 pieces, a live 3D view, and share codes to paste to a friend.
+- **Party:** two to four riders take turns on one keyboard or controller.
 
 W gas, S brake, A and D lean, hold and release Space to hop, Backspace back to the checkpoint, R restart. Xbox controllers and touch work too.
 
-Courses are lists of pieces in `js/trials/courses.js`; the bike is a 2D rigid-body model in `js/trials/phys.js`.
+Courses are lists of pieces in `js/trials/courses.js`; the bike is a 2D rigid-body model in `js/trials/phys.js`; places are in `js/trials/places.js` and the editor in `js/trials/editor.js`.
 
 ## Run it
 

@@ -19,6 +19,8 @@
 ## CC0
 
 - Ground, cliff, rock, plant, prop scans and skies: Poly Haven, https://polyhaven.com
+- Frostjoch and Solvik Lake, all Poly Haven (CC0): ground and rock scans snow_02, snow_field_aerial, snow_floor, grass_path_2, forrest_ground_01, leafy_grass, forest_ground_04, brown_mud_leaves_01, mossy_rock, rock_face, rock_face_03, gray_rocks; skies snow_field_2_puresky, kloofendal_43d_clear_puresky, kloofendal_misty_morning_puresky, kloofendal_48d_partly_cloudy_puresky; plants fir_tree_01, fir_sapling_medium, fir_sapling, tree_small_02, jacaranda_tree, fern_02, shrub_02, shrub_04, rock_moss_set_01, rock_moss_set_02, tree_stump_01, dead_tree_trunk_02, grass_medium_01
+- Music in Dustline Trials: made for this game, synthesised in code
 - Rider body: MakeHuman, http://www.makehumancommunity.org
 - Skies: Poly Haven (CC0): Qwantani Dusk 2 (dawn), Belfast Sunset (dusk), Mud Road (rain and storm)
 - Sound: freesound.org, listed file by file in `assets/snd/CREDITS.txt`
