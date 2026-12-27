@@ -38,7 +38,7 @@ class Grade extends PP.Effect {
           vec2 st = (uSunP.xy - uv) * 0.72 / float(SHAFTS), q = uv + st * n; float s = 0.0; for (int i = 0; i < SHAFTS; i++) { float k = 1.0 - float(i) / float(SHAFTS); if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) s += step(0.99999, readDepth(q)) * k; q += st; }
           s /= float(SHAFTS) * 0.5; vec2 e = (uv - uSunP.xy) * vec2(uAsp, 1.0); float r = length(e); float fall = exp(-r * 2.3); c += uShaft * s * fall * uSunP.z * 0.40;
           float vis = 0.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.785; vec2 u = clamp(uSunP.xy + vec2(cos(a), sin(a)) * vec2(0.010 / uAsp, 0.010), 0.001, 0.999); vis += step(0.99999, readDepth(u)); } vis *= 0.125 * uSunP.z;
-          vec2 g = -d * vec2(uAsp, 1.0), sp = (uSunP.xy - 0.5) * vec2(uAsp, 1.0); float gh = smoothstep(0.060, 0.045, length(g - sp * 0.42)) * 0.030 + smoothstep(0.110, 0.085, length(g - sp * 0.85)) * 0.016 + smoothstep(0.024, 0.016, length(g + sp * 0.30)) * 0.045;
+          vec2 g = -d * vec2(uAsp, 1.0), sp = (uSunP.xy - 0.5) * vec2(uAsp, 1.0); float gh = smoothstep(0.060, 0.045, length(g - sp * 0.42)) * 0.030 + smoothstep(0.110, 0.085, length(g - sp * 0.85)) * 0.016 + smoothstep(0.024, 0.016, length(g + sp * 0.30)) * 0.045; gh *= float(FLARE);
           float str = exp(-abs(e.y) * 90.0) * exp(-abs(e.x) * 3.2) * 0.07; c += vis * (uShaft * (gh * vec3(0.5, 0.9, 1.2) + str) + uShaft * 0.10 * exp(-r * 9.0)); }
         #endif
         c *= uExp; c.g += max(0.0, c.b - max(c.r, c.g)) * 0.16; c.r *= 1.0 - 0.35 * clamp((c.b - c.r) / (c.b + 0.05), 0.0, 1.0); d.x *= 1.2; c *= 1.0 - smoothstep(0.30, 1.0, length(d)) * 0.38;
@@ -57,7 +57,7 @@ export class Post {
     if (x && tier.fine) C.addPass(this.air = new x.AirPass(tier.tex === '4k' ? 28 : 18));
     this.dof = new PP.DepthOfFieldEffect(cam, { focusDistance: 5, focusRange: 3, bokehScale: 3.2, resolutionScale: 0.6 }); this.dofPass = new PP.EffectPass(cam, this.dof); this.dofPass.enabled = false; C.addPass(this.dofPass);
     this.mb = new MotionBlur(cam); this.mbPass = new PP.EffectPass(cam, this.mb); this.mbPass.enabled = tier.blur; C.addPass(this.mbPass);
-    this.bloom = new PP.BloomEffect({ intensity: 0.42, luminanceThreshold: 2.6, luminanceSmoothing: 1.6, mipmapBlur: true, radius: 0.72 }); this.grade = new Grade(tier, x ? '0.18' : '1.0');
+    this.bloom = new PP.BloomEffect({ intensity: 0.42, luminanceThreshold: 2.6, luminanceSmoothing: 1.6, mipmapBlur: true, radius: 0.72 }); this.grade = new Grade(tier, x ? '0.0' : '1.0');
     const last = [this.bloom, this.grade]; C.addPass(new PP.EffectPass(cam, ...last));
     C.addPass(new PP.EffectPass(cam, tier.fine ? new PP.SMAAEffect({ preset: PP.SMAAPreset.HIGH }) : new PP.FXAAEffect()));
   }
