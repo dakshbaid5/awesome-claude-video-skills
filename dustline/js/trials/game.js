@@ -258,7 +258,7 @@ function present(s, r, dt) {
 }
 
 /** Second riders: see-through ones to chase on a course, solid ones in the other lane of the stadium. */
-const racers = {}; function racer(i) { return (racers[i] ||= (async () => { const g = new THREE.Group(); g.visible = false; scene.add(g); const m = new BikeModel(g, tier, TEAMS[i]), r = new Rider(g, tier, TEAMS[i], m.dirt); await m.load(); outfit(m).wear(TEAMS[i].id === 'vanta' ? 'v450' : 'k250'); await r.load(); const M = new Set(); g.traverse((o) => { if (o.isMesh) for (const q of [o.material].flat()) M.add(q); }); const o = { g, m, r, sF: 0, M: [...M].map((q) => [q, q.opacity]), thin: false }; racers[i].o = o; return o; })()); }
+const racers = {}; function racer(i) { return (racers[i] ||= (async () => { const g = new THREE.Group(); g.visible = false; scene.add(g); const m = new BikeModel(g, tier, TEAMS[i]), r = new Rider(g, tier, TEAMS[i], m.dirt); await m.load(); outfit(m).wear(TEAMS[i].name === 'Vanta' ? 'v450' : 'k250'); await r.load(); const M = new Set(); g.traverse((o) => { if (o.isMesh) for (const q of [o.material].flat()) M.add(q); }); const o = { g, m, r, sF: 0, M: [...M].map((q) => [q, q.opacity]), thin: false }; racers[i].o = o; return o; })()); }
 function thin(o, v) { if (o.thin === v) return; o.thin = v; for (const [q, a] of o.M) { q.alphaHash = v; q.opacity = a * (v ? 0.5 : 1); q.needsUpdate = true; } o.g.traverse((e) => { if (e.isMesh) e.castShadow = !v; }); }
 async function loadGhost() { ghost = await racer(0); }
 const mine = (c) => (ghosts[c.id] ||= store.get('ghost.' + c.id, null));
