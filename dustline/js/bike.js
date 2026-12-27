@@ -19,15 +19,25 @@ float dustAt(float base){ float n = dn3(vOP * 9.0) * 0.5 + dn3(vOP * 31.0) * 0.3
   return clamp(smoothstep(0.62, 0.20, n - (low * 0.42 + up * 0.20 + base) * uDust * 1.25 + 0.20 * (1.0 - uDust)), 0.0, 1.0) * min(1.0, uDust * 1.6 + base); }
 `;
 /** Paint schemes: every blue and neon part is un-mixed from the finished textures and repainted, so shading, seams, wear and print edges stay. */
-export const paint = { bike: { uPA: { value: new THREE.Color(0x0a36cf) }, uPB: { value: new THREE.Color(0xd4ff12) } }, kit: { uPA: { value: new THREE.Color(0x0a36cf) }, uPB: { value: new THREE.Color(0xd4ff12) } } };
-const PAINT = `{ vec3 c = diffuseColor.rgb; float ka = clamp((c.b - max(c.r, c.g)) / 0.585, 0.0, 1.6); ka *= smoothstep(0.004, 0.02, ka); float kb = clamp((min(c.r, c.g) - c.b) / 0.652, 0.0, 1.5) * smoothstep(1.02, 1.18, c.g / max(c.r, 1e-4)); c = max(c - ka * vec3(0.003, 0.037, 0.623) - kb * vec3(0.658, 1.0, 0.006), 0.0) + ka * uPA + kb * uPB; diffuseColor.rgb = c; }`;
+export const paint = { bike: { uPA: { value: new THREE.Color(0x0a36cf) }, uPB: { value: new THREE.Color(0xd4ff12) }, uPC: { value: new THREE.Color(0x0a36cf) }, uPP: { value: 0 } }, kit: { uPA: { value: new THREE.Color(0x0a36cf) }, uPB: { value: new THREE.Color(0xd4ff12) }, uPC: { value: new THREE.Color(0x0a36cf) }, uPP: { value: 0 } } };
+/** A second colour laid over the main one: 1 slashes, 2 camouflage, 3 fade, 4 honeycomb, 5 shards, 6 contour lines. */
+const PATTERN = /* glsl */`uniform vec3 uPA, uPB, uPC; uniform float uPP;
+float edge(float x){ float w = max(fwidth(x), 1e-4); return smoothstep(-w, w, x); }
+float pattern(vec3 p){ if (uPP < 0.5) return 0.0; vec2 q = abs(vON.x) > 0.5 ? p.zy : abs(vON.y) > 0.7 ? p.zx : vec2(p.x + p.z * 0.4, p.y);
+  if (uPP < 1.5) { float t = (q.x + q.y * 0.6) * 7.0, f = abs(fract(t) - 0.5); float w = max(fwidth(t), 1e-4); return mix(smoothstep(-w, w, 0.21 - f), 0.42, smoothstep(0.35, 0.9, w)); }
+  if (uPP < 2.5) return edge(dn3(p * 11.0) * 0.62 + dn3(p * 27.0 + 7.0) * 0.38 - 0.52);
+  if (uPP < 3.5) return smoothstep(1.25, 0.62, p.y + p.z * 0.22);
+  if (uPP < 4.5) { vec2 r = vec2(1.0, 1.7320508), h = r * 0.5, u = q * 24.0, a = mod(u, r) - h, b = mod(u - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b; g = abs(g); float d = max(dot(g, normalize(r)), g.x), w = max(fwidth(u.x) + fwidth(u.y), 1e-3); return mix(smoothstep(0.415 - w, 0.415 + w, d), 0.3, smoothstep(0.3, 0.9, w)); }
+  if (uPP < 5.5) { vec2 u = vec2(q.x * 7.0 + q.y * 5.0, q.y * 9.0 - q.x * 2.0), i = floor(u), f = u - i; return step(0.55, dh3(vec3(i, f.x > f.y ? 3.0 : 9.0) + 0.37)); }
+  float t = dn3(p * 5.0) * 9.0, w = max(fwidth(t), 1e-4); return mix(smoothstep(-w, w, 0.11 - abs(fract(t) - 0.5)), 0.22, smoothstep(0.3, 0.8, w)); }`;
+const PAINT = `{ vec3 c = diffuseColor.rgb; float ka = clamp((c.b - max(c.r, c.g)) / 0.585, 0.0, 1.6); ka *= smoothstep(0.004, 0.02, ka); float kb = clamp((min(c.r, c.g) - c.b) / 0.652, 0.0, 1.5) * smoothstep(1.02, 1.18, c.g / max(c.r, 1e-4)); c = max(c - ka * vec3(0.003, 0.037, 0.623) - kb * vec3(0.658, 1.0, 0.006), 0.0) + ka * mix(uPA, uPC, pattern(vOP)) + kb * uPB; diffuseColor.rgb = c; }`;
 /** Add dust, vertex AO and one sun-visibility value for the whole object. */
 export function dusty(mat, { base = 0, key = 'bike', head = '', color = '', offset = [0, 0, 0], ao = true, dirt = dirtU, tint = null } = {}) {
   mat.vertexColors = ao;
   return patch(mat, {
     baked: 'none', sunVis: true, key: 'dusty' + key + (tint ? 'P' : ''), uniforms: { ...dirt, ...tint, uOff: { value: new THREE.Vector3(...offset) } },
     vHead: 'varying vec3 vOP; varying vec3 vON; uniform vec3 uOff;', vMain: 'vOP = position + uOff; vON = normal;',
-    fHead: DUST_HEAD + (tint ? 'uniform vec3 uPA, uPB;' : '') + head,
+    fHead: DUST_HEAD + (tint ? PATTERN : '') + head,
     fMap: `#include <map_fragment>\n${tint ? PAINT : ''}\n${color}\n`,
     fRough: `float roughnessFactor = roughness;\n#ifdef USE_ROUGHNESSMAP\n roughnessFactor *= texture2D(roughnessMap, vRoughnessMapUv).g;\n#endif\n gDust = dustAt(${base.toFixed(2)}); roughnessFactor = mix(roughnessFactor, 0.95, gDust);`,
     fMetal: 'float metalnessFactor = metalness * (1.0 - gDust); diffuseColor.rgb = mix(diffuseColor.rgb, uDustCol * (0.75 + 0.5 * dn3(vOP * 60.0)), gDust * 0.92);',

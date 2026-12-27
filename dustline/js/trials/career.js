@@ -1,6 +1,9 @@
 // The career: experience, rider levels, what they open, and three contracts for every course. No graphics in here.
 import { BIKES } from './phys.js';
 
+/** Paint schemes by the level that opens them; filled in by the game so this file stays free of graphics. */
+export const LOOKS = [];
+
 /** Rider level needed for a course of each difficulty. */
 export const OPENS = [1, 1, 3, 5, 8];
 export const MEDAL_XP = [0, 100, 60, 80, 120];
@@ -37,7 +40,7 @@ export class Career {
   isOpen(c, free) { return free || this.level >= this.need(c); }
   bikeOpen(b, free) { return free || this.level >= Math.max(1, b.need); }
   /** Adds experience and says what it opened. */
-  give(n, courses) { const a = this.level; this.d.xp += Math.round(n); const b = this.level, news = []; if (b > a) { news.push(`Rider level ${b}`); for (const k of BIKES) if (k.need > a && k.need <= b) news.push(`${k.name} is in your garage`); for (const L of [2, 3, 4]) if (OPENS[L] > a && OPENS[L] <= b && courses.some((c) => c.level === L)) news.push(`${['', '', 'Medium', 'Hard', 'Extreme'][L]} courses are open`); } this.save(); return news; }
+  give(n, courses) { const a = this.level; this.d.xp += Math.round(n); const b = this.level, news = []; if (b > a) { news.push(`Rider level ${b}`); for (const k of BIKES) if (k.need > a && k.need <= b) news.push(`${k.name} is in your garage`); for (const [n, l] of LOOKS) if (l > a && l <= b) news.push(`New paint: ${n}`); for (const L of [2, 3, 4]) if (OPENS[L] > a && OPENS[L] <= b && courses.some((c) => c.level === L)) news.push(`${['', '', 'Medium', 'Hard', 'Extreme'][L]} courses are open`); } this.save(); return news; }
   /** Books a finished run. r: tally plus t, f, bike. Returns the lines for the result screen. */
   book(c, r, was, now, contracts) {
     const rows = [['Finished', 15 + 5 * c.level]]; const m = this.medals(c, was, now); if (m) rows.push(['Medal', m]); const D = (this.d.done[c.id] ||= []); for (const k of contracts) if (!D.includes(k.id) && k.test(r)) { D.push(k.id); rows.push([k.text, k.xp]); } return rows;

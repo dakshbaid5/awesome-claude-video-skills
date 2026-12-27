@@ -20,7 +20,7 @@ class MotionBlur extends PP.Effect {
   cut() { this.first = true; }
 }
 class Grade extends PP.Effect {
-  constructor(tier) {
+  constructor(tier, flare = '1.0') {
     super('Grade', `uniform float uDrops, uDT, uTimeG, uSlow, uFlash, uExp, uWarm, uAsp; uniform vec3 uSunP, uShaft; uniform vec4 uHeat;
       // hot air over the ground bends distant things a little; only far pixels near the horizon move
       vec2 h22(vec2 p){ vec3 a = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yzx + 33.33); return fract((a.xx + a.yz) * a.zy); }
@@ -45,7 +45,7 @@ class Grade extends PP.Effect {
         c = aces(c * 1.55); float g = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(g), c, 1.10 - uSlow * 0.22);
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.22); c += vec3(0.012, 0.004, -0.010) * uWarm * smoothstep(0.25, 0.9, g) + vec3(-0.006, 0.001, 0.010) * smoothstep(0.38, 0.0, g);
         c += (n - 0.5) * 0.011 * (1.0 - g * 0.6); c = mix(c, vec3(1.0), uFlash); outputColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
-      { attributes: PP.EffectAttribute.DEPTH, defines: new Map([['SHAFTS', tier.fine ? '20' : tier.blur ? '10' : '0']]), uniforms: new Map([['uDrops', new THREE.Uniform(0)], ['uDT', new THREE.Uniform(0)], ['uTimeG', new THREE.Uniform(0)], ['uSlow', new THREE.Uniform(0)], ['uFlash', new THREE.Uniform(0)], ['uExp', new THREE.Uniform(1)], ['uWarm', new THREE.Uniform(1)], ['uAsp', new THREE.Uniform(1.78)], ['uSunP', new THREE.Uniform(new THREE.Vector3())], ['uShaft', new THREE.Uniform(new THREE.Vector3())], ['uHeat', new THREE.Uniform(new THREE.Vector4())]]) });
+      { attributes: PP.EffectAttribute.DEPTH, defines: new Map([['SHAFTS', tier.fine ? '20' : tier.blur ? '10' : '0'], ['FLARE', flare]]), uniforms: new Map([['uDrops', new THREE.Uniform(0)], ['uDT', new THREE.Uniform(0)], ['uTimeG', new THREE.Uniform(0)], ['uSlow', new THREE.Uniform(0)], ['uFlash', new THREE.Uniform(0)], ['uExp', new THREE.Uniform(1)], ['uWarm', new THREE.Uniform(1)], ['uAsp', new THREE.Uniform(1.78)], ['uSunP', new THREE.Uniform(new THREE.Vector3())], ['uShaft', new THREE.Uniform(new THREE.Vector3())], ['uHeat', new THREE.Uniform(new THREE.Vector4())]]) });
   }
 }
 export class Post {
@@ -57,7 +57,7 @@ export class Post {
     if (x && tier.fine) C.addPass(this.air = new x.AirPass(tier.tex === '4k' ? 28 : 18));
     this.dof = new PP.DepthOfFieldEffect(cam, { focusDistance: 5, focusRange: 3, bokehScale: 3.2, resolutionScale: 0.6 }); this.dofPass = new PP.EffectPass(cam, this.dof); this.dofPass.enabled = false; C.addPass(this.dofPass);
     this.mb = new MotionBlur(cam); this.mbPass = new PP.EffectPass(cam, this.mb); this.mbPass.enabled = tier.blur; C.addPass(this.mbPass);
-    this.bloom = new PP.BloomEffect({ intensity: 0.42, luminanceThreshold: 2.6, luminanceSmoothing: 1.6, mipmapBlur: true, radius: 0.72 }); this.grade = new Grade(tier);
+    this.bloom = new PP.BloomEffect({ intensity: 0.42, luminanceThreshold: 2.6, luminanceSmoothing: 1.6, mipmapBlur: true, radius: 0.72 }); this.grade = new Grade(tier, x ? '0.18' : '1.0');
     const last = [this.bloom, this.grade]; C.addPass(new PP.EffectPass(cam, ...last));
     C.addPass(new PP.EffectPass(cam, tier.fine ? new PP.SMAAEffect({ preset: PP.SMAAPreset.HIGH }) : new PP.FXAAEffect()));
   }
