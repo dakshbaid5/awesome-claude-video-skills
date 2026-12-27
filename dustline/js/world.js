@@ -75,6 +75,11 @@ uniform highp sampler2DArray tGroundD, tGroundN;
 #define TREES 1700.0
 #define WOODLINE 560.0
 #define WOODGAP 0.30
+#elif THEME == 3
+#define DAMP(d) mix(vec3(0.98, 0.96, 0.94), vec3(0.56, 0.54, 0.53), d)
+#define TREES 900.0
+#define WOODLINE 640.0
+#define WOODGAP 0.34
 #else
 #define DAMP(d) mix(vec3(0.98, 0.90, 0.84), vec3(0.74, 0.65, 0.60), d)
 #endif
@@ -126,6 +131,10 @@ void ground(out vec3 alb){
 #elif THEME == 2
   float wCl = smoothstep(0.22, 0.40, steep + (n2 - 0.5) * 0.10) * (1.0 - trk); float shore = smoothstep(1.35, 0.55, wp.y + (n2 - 0.5) * 0.7) * step(-14.0, wp.y); trk = max(trk, shore * nw * 0.96);
   float wSt = smoothstep(0.44, 0.66, n1 * 0.72 + n2 * 0.28 + steep * 0.8) * (1.0 - trk);
+#elif THEME == 3
+  // a level concrete yard with asphalt lanes between the courses; every heap is earth that was trucked in
+  float quay = step(wp.z, -188.6), zz = mod(wp.z + 130.0, 140.0), lane3 = smoothstep(112.6, 112.8, zz) * smoothstep(124.6, 124.4, zz); trk = max(trk, max(smoothstep(0.004, 0.05, steep), smoothstep(0.42, 0.72, trk + n2 * 0.5 + n3 * 0.2) * step(0.05, trk)) * (1.0 - quay) * nw);
+  float wCl = max(quay * nw, smoothstep(0.36, 0.56, steep + (n2 - 0.5) * 0.12) * (1.0 - nw)), wSt = max(lane3, smoothstep(0.70, 0.73, n1 * 0.7 + big * 0.35)) * (1.0 - trk) * nw;
 #else
   float wCl = smoothstep(0.16, 0.34, steep + (n2 - 0.5) * 0.09) * (1.0 - trk);
   float wSt = smoothstep(0.42, 0.68, n1 * 0.72 + n2 * 0.28 + steep * 1.6) * (1.0 - trk) ;
@@ -164,6 +173,13 @@ void ground(out vec3 alb){
   vec3 red = vec3(0.97, 0.985, 1.0), pale = vec3(1.03, 1.02, 1.01); n3 = 0.7 * n3 + 0.15; alb = mix(alb, vec3(0.80, 0.815, 0.84), 0.62 * b.x); // fresh snow scatters light within itself
 #elif THEME == 2
   vec3 red = vec3(0.78, 0.86, 0.66), pale = vec3(1.16, 1.12, 0.84);
+#elif THEME == 3
+  vec3 red = vec3(0.86, 0.86, 0.88), pale = vec3(1.10, 1.08, 1.03);
+  if (nw > 0.0) { // slab joints, each slab its own shade, painted lanes, oil and tyre marks
+    vec2 sl6 = wp.xz / 6.0, fj = abs(fract(sl6) - 0.5) * 6.0; float px = max(length(gx), length(gy2)), jn = 3.0 - max(fj.x, fj.y), sa = b.x * nw; alb *= mix(1.0, 0.84 + 0.30 * h21(floor(sl6) + 3.0), sa); alb *= 1.0 - 0.62 * sa * smoothstep(0.035 + px, 0.012, jn) * min(1.0, 0.045 / max(px, 0.02));
+    float oil = smoothstep(0.66, 0.80, vno(wp.xz * 0.31 + 40.0) * 0.7 + n3 * 0.3), sk = smoothstep(0.62, 0.74, vno(vec2(wp.x * 0.020, wp.z * 2.3)) * 0.6 + vno(vec2(wp.x * 0.05, wp.z * 0.5)) * 0.4); alb *= 1.0 - (0.45 * oil + 0.30 * sk) * (b.x + b.y) * nw;
+    float wear = smoothstep(0.30, 0.55, n3 * 0.5 + st.a * 0.6), ed = min(abs(zz - 113.2), abs(zz - 124.0)), ce = abs(zz - 118.6), li = smoothstep(0.085 + px, 0.065, ed), da = smoothstep(0.075 + px, 0.055, ce) * step(0.45, fract(wp.x / 7.0)); alb = mix(alb, vec3(0.50, 0.35, 0.035), li * wear * 0.85 * (1.0 - trk)); alb = mix(alb, vec3(0.62), da * wear * 0.85 * (1.0 - trk)); }
+  if (nw < 1.0) { vec3 hill = mix(vec3(0.075, 0.095, 0.035), vec3(0.17, 0.15, 0.075), smoothstep(0.3, 0.7, n1 * 0.5 + big * 0.5)); alb = mix(mix(hill, vec3(0.22, 0.215, 0.20) * (0.7 + 0.5 * n2), wCl), alb, nw); }
 #else
   vec3 red = vec3(1.10, 0.86, 0.72) * uSoil, pale = vec3(1.20, 1.10, 0.98) * uSoil;
 #endif
@@ -178,6 +194,8 @@ void ground(out vec3 alb){
 #if THEME == 1
   if (wCl > 0.01) { float along = dot(wp.xz, vec2(bw.z, bw.x)), st0 = vno(vec2(along * 0.30, wp.y * 0.03)), ice = smoothstep(0.62, 0.80, vno(vec2(along * 0.75, wp.y * 0.07)) * 0.6 + vno(vec2(along * 0.21, wp.y * 0.05 + 3.0)) * 0.4); vec3 c = alb * (0.70 + 0.55 * st0) * vec3(0.92, 0.97, 1.05);
     alb = mix(alb, mix(c, vec3(0.62, 0.72, 0.80), ice * 0.35), b.w); }
+#elif THEME == 3
+  if (wCl > 0.01 && nw > 0.0) alb *= mix(1.0, mix(0.35, 0.9, smoothstep(0.2, 2.2, wp.y)), b.w);
 #elif THEME == 2
   if (wCl > 0.01) { float mo = smoothstep(0.35, 0.7, vno(wp.xz * 0.6) * 0.5 + vno(vec2(wp.x + wp.z, wp.y) * 0.9) * 0.5); alb = mix(alb, alb * mix(vec3(0.88, 0.88, 0.90), vec3(0.60, 0.78, 0.42), mo), b.w); }
 #else
@@ -579,7 +597,7 @@ export class World {
   /** Everything around the riding area: grandstands and crowd, barriers, paddock, light towers. */
   async buildVenue() {
     let info; try { const r = await fetch(A + 'geo/venue.json'); if (!r.ok) return; info = await r.json(); } catch { return; }
-    const [v, p] = await Promise.all([geometries('venue.glb'), Object.keys(info).some((n) => /^person/.test(n)) ? geometries('people.glb') : {}]); Object.assign(v, p); const f = this.field, R = rng(2027), sets = {}; const tex = {};
+    const [v, p] = await Promise.all([geometries('venue.glb'), Object.keys(info).some((n) => /^person/.test(n)) ? geometries('people.glb') : {}]); Object.assign(v, p); const f = this.field, R = rng(this.crowdSeed || 2027), sets = {}, made = this.venueMade = []; const tex = {};
     const names = Object.keys(info).filter((n) => v[`${n}_0`]); const has = (re) => names.filter((n) => re.test(n));
     const gy = (x, z) => f.terrain(x, z), put = (n, x, z, yaw, o = {}) => { if (!n || !info[n]) return; (sets[n] ||= []).push({ x, z, y: (o.y ?? gy(x, z)) + (o.dy || 0), yaw, s: o.s || 1, c: o.c }); if (o.solid) for (const [dx, dz, r] of o.solid) { const c = Math.cos(yaw), s = Math.sin(yaw); f.addSolid(x + dx * c + dz * s, z - dx * s + dz * c, r, gy(x, z) + (o.top || 3)); } };
     const recent = [], pick = (l) => { let n; for (let i = 0; i < 9; i++) { n = l[Math.floor(R() * l.length)]; if (!recent.includes(n)) break; } recent.push(n); if (recent.length > Math.min(3, l.length - 1)) recent.shift(); return n; }, P = (re) => has(re)[0];
@@ -608,7 +626,7 @@ export class World {
     for (let i = 0; i < 12; i++) put(hyd, 77.5, -8 + i * 1.9, Math.PI / 2 + (R() - 0.5) * 0.06, { solid: [[-0.5, 0, 0.5], [0.5, 0, 0.5]], top: 1 });
     }
     // materials per atlas; the crowd hops and sways in the vertex shader
-    const load = (a) => (tex[a] ||= Promise.all([texture(`${a}_d.webp`, { dir: 'venue/', srgb: true, repeat: true, aniso: 8 }), texture(`${a}_n.webp`, { dir: 'venue/', repeat: true, aniso: 8 }), a === 'people' ? null : texture(`${a}_m.webp`, { dir: 'venue/', repeat: true, aniso: 4 }).catch(() => null)])), mats = {};
+    const load = (a) => (tex[a] ||= Promise.all([texture(`${a}_d.webp`, { dir: 'venue/', srgb: true, repeat: true, aniso: 8 }), texture(`${a}_n.webp`, { dir: 'venue/', repeat: true, aniso: 8 }), a === 'people' ? null : texture(`${a}_m.webp`, { dir: 'venue/', repeat: true, aniso: 4 }).catch(() => null)])), mats = this.venueMats ||= {};
     const matOf = async (n) => { const i = info[n], per = /^person/.test(n), box = /container/.test(n), k = i.atlas + (box ? 'box' : '') + (per ? 'c' + (/clap/.test(n) ? 2 : cheer.includes(n) ? 1 : 0) : '') + (i.doubleSided ? 'd' : ''); if (mats[k]) return mats[k]; const [d, nm, mm] = await load(i.atlas);
       const m = new THREE.MeshStandardMaterial({ map: d, roughness: 1, metalness: mm ? 1 : 0, side: i.doubleSided ? THREE.DoubleSide : THREE.FrontSide }); const L = i.size || [2.4, 2.6, 6.1], ax = L[0] > L[2] ? 'x' : 'z', len = Math.max(L[0], L[2]).toFixed(2);
       return (mats[k] = patch(m, { baked: 'object', bakedOffset: 0.9, snow: per ? 0 : 0.8, key: 'venue' + (per ? (/clap/.test(n) ? 3 : cheer.includes(n) ? 2 : 1) : 0) + (mm ? 'm' : '') + (box ? 'box' : ''), uniforms: { ...(box ? { tDecal: { value: this.boxDecal() } } : {}), tNR: { value: nm }, tMM: { value: mm }, uCheer: U.uCheer }, vHead: 'uniform float uCheer;' + (per ? ' varying vec2 vWho; varying float vTall;' : box ? ' varying vec2 vWho; varying vec3 vObj; varying float vSide;' : ''),
@@ -633,12 +651,12 @@ export class World {
         fRough: per ? 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b * 0.4 + 0.6, 0.70, 1.0);' : 'vec3 nr = pbrT(); float roughnessFactor = clamp(nr.b, 0.08, 1.0);', fMetal: mm ? 'float metalnessFactor = texture2D(tMM, vMapUv).r;' : undefined,
         fNormal: 'vec2 nx = nr.xy * 2.0 - 1.0; normal = normalize(cotan(normal, -vViewPosition, vMapUv) * vec3(nx, sqrt(max(0.05, 1.0 - dot(nx, nx)))));' })); };
     this.venueMat = matOf; this.venueGeo = v; this.folk = new Set(); for (const n in sets) for (const q of sets[n]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.folk.add((Math.round(q.x / 2) + a) * 4099 + Math.round(q.z / 2) + b);
-    { const P = []; for (const n in sets) if (/^person/.test(n)) for (const q of sets[n]) if (R() < 0.4) P.push(q.x + Math.sin(q.yaw) * 0.32, q.y + (seats.includes(n) ? 1.0 : 1.55), q.z + Math.cos(q.yaw) * 0.32, R()); if (P.length) this.buildFlashes(P); }
+    { const P = []; for (const n in sets) if (/^person/.test(n)) for (const q of sets[n]) if (R() < 0.4) P.push(q.x + Math.sin(q.yaw) * 0.32, q.y + (seats.includes(n) ? 1.0 : 1.55), q.z + Math.cos(q.yaw) * 0.32, R()); if (P.length) { this.buildFlashes(P); made.push(this.flashes); } }
     for (const n in sets) {
       const L = []; for (let l = 0; v[`${n}_${l}`]; l++) L.push(v[`${n}_${l}`][0].geo); const mat = await matOf(n), per = /^person/.test(n), keep = per ? this.tier.crowd || 1 : 1, size = L[0].boundingSphere.radius;
       const items = sets[n].filter((_, i) => (i * 0.618034) % 1 < keep).map((q) => ({ m: new THREE.Matrix4().compose(new THREE.Vector3(q.x, q.y - 0.01, q.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.yaw, 0)), new THREE.Vector3(q.s, q.s, q.s)), x: q.x, y: q.y, z: q.z, s: 1 }));
-      this.lods.push(this.addLod(L, mat, items, L.length === 1 ? [900] : L.length === 2 ? [per ? 17 : size * 9, per ? 230 : 900] : [size * 5, size * 16, 1600], true));
-      const sh = new THREE.InstancedMesh(L[Math.min(1, L.length - 1)], this.shadowProxy ||= new THREE.MeshBasicMaterial(), items.length); items.forEach((q, i) => sh.setMatrixAt(i, q.m)); sh.layers.set(1); sh.frustumCulled = false; this.root.add(sh);
+      this.lods.push(this.addLod(L, mat, items, L.length === 1 ? [900] : L.length === 2 ? [per ? 17 : size * 9, per ? 230 : 900] : [size * 5, size * 16, 1600], true)); made.push(this.lods.at(-1));
+      const sh = new THREE.InstancedMesh(L[Math.min(1, L.length - 1)], this.shadowProxy ||= new THREE.MeshBasicMaterial(), items.length); items.forEach((q, i) => sh.setMatrixAt(i, q.m)); sh.layers.set(1); sh.frustumCulled = false; this.root.add(sh); made.push(sh);
     }
   }
   boxDecal() {

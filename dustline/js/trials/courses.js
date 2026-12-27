@@ -11,6 +11,7 @@ const at = (i) => ({ at: L[i], slope: L[i][4] });
 const ALPS = [[-420, 360, 1.52, 10.17, -0.0027], [40, 395, 1.66, 7.46, 0.0001], [-440, 215, 1.63, 15.02, 0.0108], [10, 235, 1.5, 11.29, 0.0091], [-400, 70, 1.5, 20.89, 0.0023], [30, 60, 1.62, 23.43, 0.0016], [-420, -85, 1.6, 33.92, -0.0077], [30, -100, 1.52, 33.91, -0.017]];
 const LAKE = [[-430, -128, 1.53, 9.26, -0.0022], [20, -150, 1.62, 6.7, 0.0063], [-420, 10, 1.62, 11.6, -0.0015], [40, -5, 1.5, 12.44, -0.0044], [-410, 150, 1.5, 12.27, 0.0071], [20, 165, 1.63, 11.98, 0.0011], [-430, 300, 1.6, 14.2, -0.0045], [30, 315, 1.52, 14.4, -0.0036]];
 const alp = (i) => ({ place: 'alps', at: ALPS[i], slope: ALPS[i][4] }), lake = (i) => ({ place: 'lake', at: LAKE[i], slope: LAKE[i][4] });
+const DOCK = [[-430, -130], [20, -130], [-430, 10], [20, 10], [-430, 150], [20, 150], [-430, 290], [20, 290]], dock = (i) => ({ place: 'dock', at: [...DOCK[i], 1.5708, 4.0, 0], slope: 0 });
 
 export const ARENA = [-100, 0, Math.PI / 2, 0, 0];
 const cup = { place: 'arena', at: ARENA, slope: 0, wide: 6.2, event: true, time: 'stadium', tip: '' };
@@ -244,6 +245,64 @@ export const COURSES = [
     .flat(6).log(0, 0.3).flat(6).log(0, 0.38).flat(6).logs(0, 0.28).flat(9).cp()
     .flat(16).kick(8, 3.2).gap(9, 7).land(17, 3.8).flat(12).cp()
     .flat(4).span([[0, 0], [5, 1.5]]).fall(1.4, 2.6, 1.5).fall(4.2, 2.6, 1.5).fall(7.0, 2.6, 1.5).deck([[8.4, 1.5], [12, 1.5], [17, 0]]).flat(26).finish() },
+  // ---------------------------------------------------------------- the harbour
+  { id: 'quayside', name: 'Quayside', level: 0, time: 'dockgold', tip: 'Smooth gas. The ramps do the work, you do the landing.', ...dock(0), make: (c) => c
+    .flat(18).bump(8, 1.0).flat(5).kick(5, 1.2).flat(5).land(7, 1.2).flat(8).cp()
+    .span([[0, 0], [5, 1.3], [11, 1.3], [15, 0]]).flat(7).pipe(0, 0.42).flat(8).cp()
+    .kick(5, 1.3).gap(5, 3.4).land(8, 1.3).flat(9).tunnel(0, 14).bump(7, 0.5).bump(7, 0.5).flat(9).cp()
+    .hill(8, 1.9).bridge(11, 0.6).gap(11, 5).flat(4).land(8, 1.9).flat(8).cp()
+    .whoops(4, 4, 0.55).flat(6).boom().kick(5.5, 1.5).gap(6, 3.4).land(11, 2.4).flat(10).finish() },
+
+  { id: 'boxtown', name: 'Box Town', level: 1, time: 'docknoon', tip: 'Roof to roof. Brake on the steel, not in the air.', ...dock(2), make: (c) => c
+    .flat(18).deck([[0, 0], [7, 2.59]]).container(7).container(14.9).deck([[21, 2.59], [28, 0]]).kill1(13.2, 14.8).flat(36).cp()
+    .crate(0).crate(0.75).crate(0.36, 1.05).flat(8).car(0, 'van').deck([[-6.2, 0], [-1.0, 1.95]]).flat(16).cp()
+    .deck([[0, 0], [6.5, 2.59]]).container(6.5).deck([[9.3, 2.6], [12.5, 3.7]]).container(15.4).seesaw(25.6, 7, 3.45, 0.3).container(29.6).deck([[35.7, 2.59], [42.5, 0]]).kill1(12.6, 29.5).flat(50).cp()
+    .kick(5.5, 1.6).gap(7, 3.4).land(9, 1.6).flat(9).log(0, 0.3).flat(7).cp()
+    .hill(9, 2.4).flat(4).boom().kick(5, 1.4).gap(7, 3.4).land(13, 3.2).flat(10).finish() },
+
+  { id: 'pipeline', name: 'Pipeline', level: 1, time: 'dockdawn', tip: 'Front wheel over, weight forward, rear wheel follows.', ...dock(6), make: (c) => c
+    .flat(16).pipe(0, 0.45).flat(5).pipe(0, 0.55).flat(8).tunnel(0, 11).pipe(5.5, 0.3).flat(17).cp()
+    .drum(0, 0.8, 0.12, -1.6).flat(6).pipe(0, 0.62).flat(3.4).pipe(0, 0.62).flat(9).cp()
+    .hill(7, 1.7).flat(2.6).gap(4.6, 3.4).flat(3.4).bridge(13, 0.8).gap(13, 5).flat(4).land(7, 1.7).flat(8).cp()
+    .lift(4, 4.2, 0.02, 3.0, 6.2, 0).deck([[6.2, 3.0], [12, 3.0]]).deck([[14, 2.8], [18.5, 2.8], [26, 0]]).kill1(6.4, 18.6).flat(34).cp()
+    .loop(18, 3.3).flat(32).boom(0, 1.2).kick(6, 1.9).gap(8, 3.4).land(12, 2.8).flat(10).finish() },
+
+  { id: 'nightcargo', name: 'Night Cargo', level: 2, time: 'docknight', tip: 'The platforms are the only way up. Count them in.', ...dock(1), make: (c) => c
+    .flat(18).deck([[0, 0], [6.4, 2.59]]).container(6.4).lift(14.9, 4, 2.59, 5.2, 6, 0.4).container(17.3).container(17.3, 2.59).deck([[23.4, 5.18], [29, 2.6]]).container(29).deck([[35.1, 2.59], [41, 0]]).kill1(12.6, 17.2).flat(49).cp()
+    .kick(6, 1.8).gap(9, 3.4).land(10, 1.8).flat(8).barrel(0, 0.32, 0.32).barrel(0.7, 0.32, 0.32).flat(9).cp()
+    .deck([[0, 0], [6.4, 2.59]]).container(6.4).fall(14.0, 2.6, 2.59, { wait: 0.45 }).fall(16.9, 2.6, 2.59, { wait: 0.45 }).container(18.5).deck([[24.6, 2.59], [27.4, 3.5]]).deck([[32, 2.6], [37, 2.6], [44, 0]]).kill1(12.6, 18.4).kill1(27.5, 31.9).flat(52).cp()
+    .hill(6, 1.8).swing(2.6, 6.6, 3.3, 0.42, 3.4, 0.9).flat(7).land(7, 1.8).flat(8).cp()
+    .bump(9, 1.7).flat(6).boom(0, 1.3).kick(6.5, 2.2).gap(11, 5).land(14, 3.4).flat(10).finish() },
+
+  { id: 'tankfarm', name: 'Tank Farm', level: 2, time: 'dockdusk', tip: 'Two loops, one throttle. Keep it open.', ...dock(7), make: (c) => c
+    .flat(22).loop(8, 3.4).flat(23).cp()
+    .pipe(0, 0.6).flat(3.0).pipe(0, 0.7).flat(3.0).pipe(0, 0.78).flat(10).drum(0, 0.95, 0.15, -2.2).flat(10).cp()
+    .kick(6, 1.9).gap(9, 3.4).land(10, 1.9).flat(9).draw(0, 6.4, 0, 1.15, 0.33, -8).deck([[6.1, 2.05], [11.5, 2.05], [18, 0]]).flat(27).cp()
+    .hill(6, 1.9).gap(4.2, 5).flat(2.6).pipe(0, 0.3).flat(2.6).gap(4.4, 5).flat(6).bridge(12, 1.1).gap(12, 5).flat(4).land(7, 1.9).flat(8).cp()
+    .flat(6).loop(8, 3.7).flat(26).boom(0, 1.4).kick(7, 2.4).gap(12, 5).land(15, 3.6).flat(10).finish() },
+
+  { id: 'brickworks', name: 'Brickworks', level: 3, time: 'dockrain', tip: 'Wet steel. Short bursts of gas, long looks ahead.', ...dock(4), make: (c) => c
+    .flat(16).box(0, 2.8, 1.0, { look: 'pallets' }).box(2.8, 2.8, 1.9, { look: 'pallets' }).flat(13).pipe(0, 0.78).flat(3.6).pipe(0, 0.85).flat(10).cp()
+    .hill(5, 1.8).gap(4.2, 5).flat(2.4).swing(-1.2, 6.6, 3.2, 0.42, 3, 0.98).gap(4.2, 5).flat(2.4).gap(4.4, 5).flat(6).cp()
+    .drum(0, 0.95, 0.15, -2.6).drum(3.1, 1.0, 0.5, -2.6).flat(14).lift(3, 4, 0.02, 3.9, 6, 0).deck([[5.15, 3.9], [11, 3.9]]).fall(12.6, 2.4, 3.9, { wait: 0.35 }).fall(15.5, 2.4, 3.9, { wait: 0.35 }).deck([[17.1, 3.9], [21, 3.9], [30, 0]]).kill1(5.3, 21).flat(38).cp()
+    .crate(0).crate(0, 1.05).crate(0.75).flat(6).logs(0, 0.32).flat(8).car(0, 'pickup').deck([[-3.4, 0], [0.1, 1.0]]).tyre(5.9, 0.6).flat(18).cp()
+    .hill(8, 2.6).flat(3).gap(4.6, 5).flat(3).boom(0, 1.4).kick(6, 2.0).gap(9, 5).land(14, 4.2).flat(10).finish() },
+
+  { id: 'stevedore', name: 'Stevedore', level: 3, time: 'dockgold', tip: 'Hop to the second box from a standstill: crouch, release, lean.', ...dock(5), make: (c) => c
+    .flat(16).deck([[0, 0], [6.4, 2.59]]).container(6.4).container(13.9).box(13.9, 3, 0.95, { y: 2.59, look: 'pallets' }).container(22.0).deck([[28.1, 2.59], [35, 0]]).kill1(12.6, 13.8).kill1(20.1, 21.9).flat(43).cp()
+    .seesaw(5, 7, 1.2).flat(13).tyre(0, 0.8).tyre(2.0, 0.9).flat(10).cp()
+    .deck([[0, 0], [6.4, 2.59]]).container(6.4).swing(16.3, 8.9, 4.0, 0.44, 3.2, 0.9).deck([[12.5, 2.59], [14.6, 2.59]]).deck([[18.2, 2.59], [20.4, 2.59]]).fall(22.1, 2.6, 2.59, { wait: 0.4 }).container(23.9).deck([[30, 2.59], [37, 0]]).kill1(14.8, 18.1).kill1(20.6, 23.7).flat(45).cp()
+    .box(0, 2.6, 1.0, { look: 'pallets' }).box(2.6, 2.6, 2.0, { look: 'pallets' }).flat(12).drum(0, 1.0, 0.2, -2.6).flat(10).cp()
+    .kick(6.5, 2.2).gap(11, 5).land(11, 2.2).flat(10).boom(0, 1.4).kick(6, 2.1).gap(10, 5).land(14, 3.6).flat(10).finish() },
+
+  { id: 'overtime', steel: true, name: 'Overtime', level: 4, time: 'docknight', tip: 'Nothing here holds still. Neither should you.', ...dock(3), make: (c) => c
+    .flat(16).rock(0, 'boulder_04', 1.0).pipe(3.6, 0.9).flat(11).box(0, 2.6, 1.0, { look: 'pallets' }).box(2.6, 2.6, 2.05, { look: 'pallets' }).flat(12).cp()
+    .drum(0, 0.95, 0.2, -3).drum(2.9, 1.0, 0.6, -3).drum(6.0, 1.0, 1.0, -3).flat(15).cp()
+    .lift(3, 4, 0.02, 4.2, 6, 0).deck([[5.15, 4.2], [9.5, 4.2]]).fall(10.9, 2.0, 4.2, { wait: 0.3 }).fall(13.6, 2.0, 4.4, { wait: 0.3 }).swing(18.6, 9.6, 3.9, 0.45, 3.0, 0.95).deck([[15.1, 4.5], [22.5, 4.5]]).deck([[25.0, 4.0], [30, 4.0], [39, 0]]).kill1(5.3, 30).flat(47).cp()
+    .hill(5, 1.8).gap(4.4, 5).flat(2.2).gap(4.6, 5).flat(2.2).swing(-1.1, 6.6, 3.2, 0.42, 2.8, 1.02).gap(4.2, 5).flat(5).cp()
+    .logs(0, 0.36).flat(5).tyre(0, 0.95).tyre(2.3, 1.05).flat(10).container(6.2, 0, { h: 2.59 }).deck([[0, 0], [6.2, 2.59]]).deck([[12.3, 2.59], [14.6, 3.4]]).deck([[19, 2.4], [23, 2.4], [30, 0]]).kill1(14.7, 18.9).flat(38).cp()
+    .hill(9, 3.0).flat(3).gap(4.5, 5).flat(3).boom(0, 1.5).kick(5.5, 1.8).gap(9, 6).land(17, 4.8).flat(10).finish() },
+
   { id: 'leap', event: true, name: 'The Ramp', level: 1, time: 'alpdawn', tip: '', ...alp(2), make: (c) => c
     .flat(16).hill(36, 17).flat(4).cp().flat(5).curve(40, 2, (t) => t * t * (3 - 2 * t)).kick(13, 6.4).mark('lip').drop(3.2, 0.5).curve(56, -4, (t) => t).curve(44, -7, (t) => 1 - (1 - t) ** 2).flat(46).finish() },
   { id: 'mile', event: true, name: 'The Long Straight', level: 0, time: 'lakegold', tip: '', ...lake(2), make: (c) => c.flat(120).bump(14, 0.25).flat(60).bump(16, 0.35).flat(60).bump(12, 0.3).flat(20).finish() },
@@ -278,7 +337,7 @@ export const COURSES = [
     .rock(0, 'boulder_04', 1.0).rock(3, 'boulder_02', 1.2).flat(11).hill(8, 3).flat(3).boom(0, 1.4).kick(7, 2.3).gap(12, 3.5).land(15, 5.3).flat(8).finish() },
 ].map((m) => { m.place ||= 'canyon'; return new Course(m, m.make); });
 
-const LATER = ['quarry', 'freight', 'forge', 'ferry', 'logjam', 'millrace', 'sledge', 'glacier', 'avalanche']; // added after the first 22; numbered last so that older courses keep their contracts
+const LATER = ['quarry', 'freight', 'forge', 'ferry', 'logjam', 'millrace', 'sledge', 'glacier', 'avalanche', 'quayside', 'boxtown', 'pipeline', 'nightcargo', 'tankfarm', 'brickworks', 'stevedore', 'overtime']; // added after the first 22; numbered last so that older courses keep their contracts
 /** The career courses, place by place and easy to hard. nr is the number a course's contracts are drawn from. */
 export function rideOrder(all) {
   const R = all.filter((c) => !c.event), P = [...new Set(R.map((c) => c.place))]; [...R.filter((c) => !LATER.includes(c.id)), ...LATER.map((id) => R.find((c) => c.id === id))].forEach((c, i) => { c.nr = i; });

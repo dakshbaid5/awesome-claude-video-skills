@@ -11,6 +11,8 @@ export const PLACES = {
     look: { ground: ['snow0', 'snow1', 'snow2', 'snow3'], theme: 1, files: ['rock.glb', 'misc.glb', 'wild.glb', 'tree.glb'], texOf, plants, reach, noGrass: true, stones: 0.35 } },
   lake: { name: 'Solvik Lake', board: 'SOLVIK LAKE OPEN', about: 'Meadows and forest along the water', dir: 'world/lake/', dust: [0.13, 0.085, 0.050], tint: [0.62, 0.70, 0.72], clod: 0x3a2517,
     look: { ground: ['green0', 'green1', 'green2', 'green3'], theme: 2, files: ['rock.glb', 'misc.glb', 'wild.glb', 'tree.glb'], texOf, plants, reach, noGrass: true, stones: 0.5, water: 0 } },
+  dock: { name: 'Port Kestrel', board: 'KESTREL HARBOUR RUSH', about: 'Cranes, containers and wet concrete', dir: 'world/dock/', docks: true, dust: [0.20, 0.155, 0.115], tint: [0.80, 0.84, 0.90], clod: 0x57493a,
+    look: { ground: ['dock0', 'dock1', 'dock2', 'dock3'], theme: 3, files: ['rock.glb', 'misc.glb'], texOf, plants: {}, noGrass: true, stones: 0, bare: true, water: 0 } },
   arena: { name: 'Dustline Arena', board: 'CUP NIGHT', about: 'Forty thousand seats, two lanes, one winner', dir: 'world/arena/', arena: true, dust: [0.30, 0.19, 0.12], look: { bare: true, soil: [0.50, 0.47, 0.47], noGrass: true, files: ['rock.glb', 'misc.glb'] } },
 };
 
@@ -31,6 +33,13 @@ Object.assign(TIMES, {
   lakegold: { ...TIMES.golden, ground: [0.17, 0.17, 0.075], fx: [0.30, 0.28, 0.26], heat: 0, fog: 0.00030, air: { den: 0.0060, top: 7, far: 110, sun: [2.6, 1.8, 1.05], amb: [0.20, 0.21, 0.22] } },
   lakerain: { ...TIMES.rain, ground: [0.10, 0.12, 0.08], haze: [0.33, 0.38, 0.42], fog: 0.0011 },
   lakenight: { ...TIMES.nightrain, ground: [0.026, 0.032, 0.020] },
+  dockgold: { ...TIMES.golden, ground: [0.20, 0.17, 0.14], fx: [0.32, 0.28, 0.25], heat: 0, fog: 0.00042, lamps: 2, air: { den: 0.0075, top: 12, far: 130, sun: [2.4, 1.7, 1.0], amb: [0.22, 0.21, 0.22] } },
+  docknoon: { base: 'noon', sunU: 0.5951, ground: [0.27, 0.26, 0.24], fx: [0.42, 0.43, 0.46], shaft: [0.45, 0.45, 0.4], warm: 0.2, heat: 0.0002,
+    sky: 'sky_fair', sun: [1.0, 0.95, 0.87], sunI: 8.4, env: 0.90, skyGain: 1.0, sat: 1.15, exposure: 0.62, haze: [0.55, 0.66, 0.84], hazeSun: [0.95, 0.95, 0.93], fog: 0.00022, disc: [0, 0, 0] },
+  dockrain: { ...TIMES.rain, ground: [0.13, 0.135, 0.14], haze: [0.34, 0.37, 0.41], fog: 0.0010, lamps: 4 },
+  dockdusk: { ...TIMES.dusk, ground: [0.13, 0.10, 0.09], lamps: 6 },
+  dockdawn: { ...TIMES.dawn, ground: [0.22, 0.17, 0.17], fog: 0.0008, lamps: 5, air: { den: 0.017, top: 7, far: 150, sun: [1.9, 1.2, 0.9], amb: [0.28, 0.25, 0.32] } },
+  docknight: { ...TIMES.nightrain, ground: [0.045, 0.045, 0.048] },
   lakedusk: { ...TIMES.dusk, ground: [0.12, 0.11, 0.08] },
 });
 for (const k in PLACES) PLACES[k].id = k;

@@ -6,7 +6,7 @@ The folder holds two games that share their models and terrain: Dustline (`index
 
 ## Dustline Trials
 
-Thirty-six side-on courses in four places: Red Canyon, Frostjoch (snow), Solvik Lake (forest and water) and Dustline Arena (stadium). Checkpoints, faults, medals, a rival ghost, and an hour and weather for each course. Open http://localhost:8000/trials.html.
+Forty-four side-on courses in five places: Red Canyon, Frostjoch (snow), Solvik Lake (forest and water), Port Kestrel (container harbour) and Dustline Arena (stadium). Checkpoints, faults, medals, a rival ghost, and an hour and weather for each course. Open http://localhost:8000/trials.html.
 
 - **Career:** XP and levels open harder courses, bikes and paint; contracts set side goals.
 - **Bikes:** Kora 125, Kora 250, Pico E (electric), Vanta 450.

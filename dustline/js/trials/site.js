@@ -7,6 +7,7 @@ import { World } from '../world.js';
 import { Field } from '../field.js';
 import { plantTrees, pourLake, sowGrass } from './nature.js';
 import { LANE, arenaLamps, buildArena } from './arena.js';
+import { buildDocks, mastLamps } from './docks.js';
 import { ARENA } from './courses.js';
 import { dirtU } from '../bike.js';
 
@@ -73,8 +74,8 @@ const GATE = { start: '#0a36cf', cp: '#0b0d12', end: '#d4ff12' };
 export class TrialsWorld extends World {
   constructor(r, s, f, t, courses, place) { super(r, s, f, t, place.look); this.site = place; this.root = new THREE.Group(); s.add(this.root); this.courses = courses; dirtU.uDustCol.value.setRGB(...(place.dust || [0.46, 0.245, 0.135])); U.uSnow.value = place.snow || 0; U.uFlood.value = null; U.uVOn.value = 0; this.flags = {}; this.glows = []; }
   /** Trees, grass and water where the place has them. */
-  async extras() { if (!this.look.theme) return; const n = this.tier.grass; await plantTrees(this, this.site.dir); if (this.look.theme === 2 && n) this.meadow = sowGrass(this, { count: Math.round(n * (this.tier.fine ? 34 : 20)), size: this.tier.fine ? 58 : 44 }); }
-  onTime(T) { (this.sunC ||= { value: V() }).value.set(...T.sun).multiplyScalar(T.sunI); if (this.look.water !== undefined && !this.lake) this.lake = pourLake(this, this.look.water); }
+  async extras() { if (!this.look.theme || this.site.docks) return; const n = this.tier.grass; await plantTrees(this, this.site.dir); if (this.look.theme === 2 && n) this.meadow = sowGrass(this, { count: Math.round(n * (this.tier.fine ? 34 : 20)), size: this.tier.fine ? 58 : 44 }); }
+  onTime(T) { (this.sunC ||= { value: V() }).value.set(...T.sun).multiplyScalar(T.sunI); if (this.look.water !== undefined && !this.lake) this.lake = pourLake(this, this.look.water); if (this.lampM) this.lampM.color.setScalar(T.base === 'night' ? 9 : T.lamps || 0.9); }
   update(cam, focus, time) { super.update(cam, focus, time); if (this.led) this.led.offset.x = (time * 0.012) % 1; if (this.meadow) this.meadow.at.value.set(focus.x + (cam.position.x - focus.x) * 0.3, focus.z + (cam.position.z - focus.z) * 0.3); }
   /** Frees everything this place put on the graphics card. */
   dispose() {
@@ -83,7 +84,7 @@ export class TrialsWorld extends World {
   }
   scrub() { if (this.look.theme || this.look.bare) return {}; const o = super.scrub(); for (const n in o) o[n] = o[n].filter((p) => !this.courses.some((c) => { const [s, q] = c.local(p[0], p[2]); return s > c.s0 - 10 && s < c.end + 34 && q > -25 && q < 7; })); return o; }
   floodPlan() {
-    if (this.floods) return this.floods; if (this.site.arena) return (this.floods = arenaLamps(ARENA)); this.floods = []; for (const c of this.courses) if (TIMES[c.time].base === 'night') this.lampsFor(c); return this.floods;
+    if (this.floods) return this.floods; if (this.site.arena) return (this.floods = arenaLamps(ARENA)); this.floods = this.site.docks ? mastLamps(this.field.info) : []; for (const c of this.courses) if (TIMES[c.time].base === 'night') this.lampsFor(c); return this.floods;
   }
   /** Lamp towers for a course after dark. Courses on one line share them, so only those not standing yet are added and returned. */
   lampsFor(c) {
@@ -94,7 +95,7 @@ export class TrialsWorld extends World {
   /** Puts up the lamps a newly dug night course lacks and works the light out again. */
   async relight(c) {
     if (this.site.arena || TIMES[c.time].base !== 'night') return; this.floodPlan(); const L = this.lampsFor(c); if (!L.length) return; const n = this.towerName, mat = await this.venueMat(n), m = new THREE.InstancedMesh(this.venueGeo[`${n}_0`][0].geo, mat, L.length);
-    L.forEach((l, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(V(l.x, l.y, l.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(l.tx - l.x, l.tz - l.z)), V(1.25, 1.25, 1.25)))); m.frustumCulled = false; this.root.add(m);
+    L.forEach((l, i) => m.setMatrixAt(i, new THREE.Matrix4().compose(V(l.x, l.y, l.z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(l.tx - l.x, l.tz - l.z)), V(1.25, 1.25, 1.25)))); m.frustumCulled = false; this.root.add(m); (this.venueMade ||= []).push(m);
     if (U.uFlood.value) { U.uFlood.value.dispose(); U.uFlood.value = null; } this.floodData = null; if (this.glow) { this.root.remove(this.glow); this.glow.geometry.dispose(); this.glow = null; } this.bakeFloods(); this.glow.visible = U.uNight.value > 0.5;
   }
   /** Long shadows of everything built, for the course being ridden. */
@@ -115,7 +116,13 @@ export class TrialsWorld extends World {
     for (const [n, p, s, yaw] of this.props) lone((this.geo[`${n}_1`] || this.geo[`${n}_0`])[0].geo, await this.matFor(n), p, yaw, s);
     for (const [, n, s, q, y] of this.vputs) lone(this.venueGeo[`${n}_0`][0].geo, await this.venueMat(n), c.world(s, q, y), c.at[2], 1);
     await this.relight(c);
+    if (o && !this.site.arena) await this.recrowd(o, c);
     if (c.wide) { const B = new THREE.Group(); B.position.x = LANE; for (const m of [...G.children]) { const e = m.clone(); e.userData.shared = true; B.add(e); } G.add(B); }
+  }
+  /** Another course on the same ground draws its own crowd: stands, barriers and vans go where its jumps are. */
+  async recrowd(old, c) {
+    this.courses = this.courses.map((e) => (e === old ? c : e)); this.vputs = (this.vfirst ||= []).filter((e) => this.courses.includes(e[0])); for (const o of this.venueMade || []) { if (o.meshes) { this.lods.splice(this.lods.indexOf(o), 1); for (const m of o.meshes) { this.root.remove(m); m.dispose(); } } else { this.root.remove(o); o.dispose ? o.dispose() : o.geometry.dispose(); } }
+    this.crowdSeed = 2027 + Math.floor(R1(c.end, c.id.length) * 9999); await this.buildVenue();
   }
   setCourse(c) { this.cur = c; this.field.setCourse(c); this.last.set(1e9, 0, 0); this.lastCell = null; }
 
@@ -126,7 +133,7 @@ export class TrialsWorld extends World {
     this.M = { deck: pbr(wood, { color: new THREE.Color(1.75, 1.5, 1.22), roughness: 0.95 }), steel: pbr(metal, { color: new THREE.Color(1.1, 1.15, 1.22), metalness: 0.45, roughness: 0.8 }), rust: pbr(rust, { color: 0x8c7d74, metalness: 0.35 }), frame: plain(0x0c2f9e, { metalness: 0.2, roughness: 0.42 }), red: plain(0xa8160c, { metalness: 0.15, roughness: 0.45 }), yellow: plain(0xc6ee10), black: plain(0x101114, { roughness: 0.6 }), rubber: plain(0x17171a, { roughness: 0.86 }), white: plain(0xe9e7df, { roughness: 0.6 }),
       concrete: patch(new THREE.MeshStandardMaterial({ color: 0xa79f94, roughness: 0.92, vertexColors: true }), { baked: 'object', bakedOffset: 0.6, key: 'concrete', fMap: '#include <map_fragment>\n { vec3 p = vWP * 3.0; float n = fract(sin(dot(floor(p * 9.0), vec3(12.9, 78.2, 37.7))) * 43758.5), m = sin(p.x * 1.3 + sin(p.z * 0.9)) * sin(p.y * 1.7 + p.z) * 0.5 + 0.5; diffuseColor.rgb *= 0.80 + 0.12 * n + 0.20 * m; }' }) };
     this.props = []; this.groups = {}; this.vputs = []; for (const c of this.courses) { this.groups[c.id] = new THREE.Group(); this.groups[c.id].applyMatrix4(frameOf(c)); this.root.add(this.groups[c.id]); this.buildLine(c); }
-    this.pendingProps = async () => { if (this.site.arena) { this.place = (v) => { this.venue = v; }; await this.buildVenue(); const v = this.venue; await buildArena(this, ARENA, { people: Object.keys(v.info).filter((n) => /^person/.test(n)), seats: v.seats, cheer: v.cheer, stand: v.stand, geo: this.venueGeo }); return; } await this.buildProps(); this.place = (v) => this.dress(v); await this.buildVenue(); };
+    this.pendingProps = async () => { if (this.site.arena) { this.place = (v) => { this.venue = v; }; await this.buildVenue(); const v = this.venue; await buildArena(this, ARENA, { people: Object.keys(v.info).filter((n) => /^person/.test(n)), seats: v.seats, cheer: v.cheer, stand: v.stand, geo: this.venueGeo }); return; } if (this.site.docks) await buildDocks(this); await this.buildProps(); this.place = (v) => this.dress(v); await this.buildVenue(); };
   }
   /** Geometry collector working in course coordinates: x = left, y = up, z = along. */
   kit(group) {
@@ -177,7 +184,7 @@ export class TrialsWorld extends World {
       else if (q.t === 'drum') for (const s of [-1.62, 1.62]) { const lo = g(q.x) - 0.3; for (const u of [-1, 1]) tube(frame, [s, lo, q.x + u * q.r * 0.9], [s, q.y, q.x], 0.06); tube('steel', [s, q.y, q.x], [s * 1.1, q.y, q.x], 0.11, 14); if (s > 0) box('yellow', 0.5, 0.6, 0.7, s + 0.35, q.y - 0.1, q.x); }
       else if (q.t === 'draw') for (const s of [-1.45, 1.45]) { const lo = g(q.x) - 0.3; tube(frame, [s, lo, q.x - 0.15], [s, q.y + 4.2, q.x - 0.15], 0.075); tube('steel', [s, q.y + 4.1, q.x - 0.15], [s, lo, q.x - 2.2], 0.04); tube('steel', [s, q.y + 4.1, q.x - 0.15], [s * 1.0, q.y + 4.1, q.x + 0.5], 0.05); if (s < 0) { tube(frame, [s, q.y + 4.1, q.x - 0.15], [-s, q.y + 4.1, q.x - 0.15], 0.06); } }
       else if (q.t === 'tunnel') { // a length of corrugated pipe, cut away on the side of the camera
-        const n = Math.round(q.len / 0.09), P = [], N = [], T = [], ix = [], m = 26, a0 = -0.42, a1 = Math.PI + 0.62; for (let i = 0; i <= n; i++) { const r = q.r + 0.035 * Math.cos(i * 1.6); for (let j = 0; j <= m; j++) { const a = a0 + (a1 - a0) * j / m; P.push(Math.cos(a) * r, q.y + q.r * 0.86 + Math.sin(a) * r, q.x + i * 0.09); N.push(-Math.cos(a), -Math.sin(a), Math.sin(i * 1.6) * 0.55); T.push(j / m * 5, i * 0.09); if (i < n && j < m) { const k = i * (m + 1) + j; ix.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1); } } }
+        const n = Math.round(q.len / 0.09), P = [], N = [], T = [], ix = [], m = 26, a0 = -0.98, a1 = 2.0; for (let i = 0; i <= n; i++) { const r = q.r + 0.035 * Math.cos(i * 1.6); for (let j = 0; j <= m; j++) { const a = a0 + (a1 - a0) * j / m; P.push(Math.cos(a) * r, q.y + q.r * 0.86 + Math.sin(a) * r, q.x + i * 0.09); N.push(-Math.cos(a), -Math.sin(a), Math.sin(i * 1.6) * 0.55); T.push(j / m * 5, i * 0.09); if (i < n && j < m) { const k = i * (m + 1) + j; ix.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1); } } }
         const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); G.setIndex(ix); add('steel', G, 0.8); const O = G.clone(), I = O.index.array; for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; O.attributes.normal.array.forEach((v, i, a) => { a[i] = -v; }); add('rust', O, 0.8);
         for (let z = q.x; z <= q.x + q.len + 0.01; z += q.len / Math.max(1, Math.round(q.len / 3))) for (let j = 0; j < 20; j++) { const A = (k) => a0 + (a1 - a0) * k / 20, e = (k) => [Math.cos(A(k)) * (q.r + 0.09), q.y + q.r * 0.86 + Math.sin(A(k)) * (q.r + 0.09), z]; tube(frame, e(j), e(j + 1), 0.05, 6); }
       }
@@ -191,7 +198,7 @@ export class TrialsWorld extends World {
   gates(c, { tube, box }) {
     const g = (s) => c.top(s), G = this.groups[c.id], word = (x, t, X, Y, s, col, al = 'center') => { x.font = `italic 900 ${s}px "Arial Black", "Helvetica Neue", Arial, sans-serif`; x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(t, X, Y); };
     const S = this.signs ||= { start: this.cloth(this.sign(512, 2048, (x, w, h) => { x.fillStyle = GATE.start; x.fillRect(0, 0, w, h); x.save(); x.translate(w / 2 + 10, h / 2); x.rotate(-Math.PI / 2); word(x, 'START', 0, 0, 400, '#fff'); x.restore(); })), end: this.cloth(this.sign(512, 2048, (x, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 16; j++) { x.fillStyle = (i + j) & 1 ? '#f4f4ef' : '#0b0d12'; x.fillRect(i * w / 4, j * h / 16, w / 4, h / 16); } x.fillStyle = GATE.end; x.fillRect(w * 0.2, 0, w * 0.6, h); x.save(); x.translate(w / 2 + 8, h / 2); x.rotate(-Math.PI / 2); word(x, 'FINISH', 0, 0, 330, '#0b0d12'); x.restore(); })), cp: [0, 1].map((on) => this.cloth(this.sign(256, 1024, (x, w, h) => { x.fillStyle = on ? '#d4ff12' : '#e23a12'; x.fillRect(0, 0, w, h); x.save(); x.translate(w / 2 + 6, h * 0.52); x.rotate(-Math.PI / 2); word(x, on ? 'CLEAR' : 'CHECK', 0, 0, 190, on ? '#0b0d12' : '#fff'); x.restore(); }), true)),
-      long: [['#0a36cf', '#fff', 'DUSTLINE TRIALS', '#d4ff12'], ['#f1f1ec', '#0b0d12', 'KORA RACING', '#0a36cf'], ['#0b0d12', '#d4ff12', this.site.board, '#e23a12']].map(([bg, fg, t, st]) => this.cloth(this.sign(2048, 256, (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = st; for (const o of [0, 1]) { x.beginPath(); x.moveTo(w - 130 - o * 90, 0); x.lineTo(w - 90 - o * 90, 0); x.lineTo(w - 230 - o * 90, h); x.lineTo(w - 270 - o * 90, h); x.fill(); } word(x, t, 60, h / 2 + 6, 165, fg, 'left'); }))) };
+      long: [['#0a36cf', '#fff', 'DUSTLINE TRIALS', '#d4ff12'], ['#f1f1ec', '#0b0d12', 'KORA RACING', '#0a36cf'], ['#0b0d12', '#d4ff12', this.site.board, '#e23a12']].map(([bg, fg, t, st]) => this.cloth(this.sign(2048, 256, (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = st; for (const o of [0, 1]) { x.beginPath(); x.moveTo(w - 130 - o * 90, 0); x.lineTo(w - 90 - o * 90, 0); x.lineTo(w - 230 - o * 90, h); x.lineTo(w - 270 - o * 90, h); x.fill(); } x.font = 'italic 900 165px "Arial Black", "Helvetica Neue", Arial, sans-serif'; word(x, t, 60, h / 2 + 6, Math.min(165, 165 * 1660 / x.measureText(t).width), fg, 'left'); }))) };
     const plane = (m, w, h, q, y, s, seg = 1) => { const e = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 14, seg), m); e.position.set(q, y, s); e.rotation.y = -Math.PI / 2; e.castShadow = true; G.add(e); return e; };
     for (const [s, m] of [[3, S.start], [c.end, S.end]]) { const y = c.profile(s); for (const q of [2.7, 3.5]) for (const o of [-0.6, 0.6]) tube('steel', [q, y - 0.4, s + o], [q, y + 5.2, s + o], 0.035); for (let h = 0.2; h < 5; h += 0.8) { tube('steel', [2.7, y + h, s - 0.6], [2.7, y + h + 0.8, s + 0.6], 0.018); tube('steel', [3.5, y + h, s - 0.6], [2.7, y + h + 0.8, s - 0.6], 0.018); tube('steel', [3.5, y + h, s + 0.6], [2.7, y + h + 0.8, s + 0.6], 0.018); } plane(m, 1.15, 4.6, 2.62, y + 2.75, s);
       for (const q of [-2.2, 3.1]) tube('steel', [q, y + (q < 0 ? -0.3 : 5), s], [q, y + 5.2, s], 0.05); tube('steel', [-2.2, y + 5.2, s], [3.1, y + 5.2, s], 0.05); tube('steel', [-2.2, y + 4.85, s], [3.1, y + 4.85, s], 0.03); for (let q = -2.2; q < 3; q += 0.5) tube('steel', [q, y + 4.85, s], [q + 0.25, y + 5.2, s], 0.014); box(m === S.end ? 'yellow' : 'frame', 4.4, 0.02, 0.28, 0, y + 0.012, s, [-c.slopeAt(s), 0, 0]); }
@@ -205,9 +212,10 @@ export class TrialsWorld extends World {
   }
   /** Spectators, barriers, stands, vehicles and lamps for every course. */
   dress({ put, pick, R, info, seats, cheer, stand, gy, f, kinds: K }) {
+    this.vfirst ||= [...this.vputs];
     this.towerName = K.tower;
     for (const [c, look, s, q, y] of this.vputs) { const p = c.world(s, q, y); put(look === 'van' ? K.van : look === 'pickup' ? K.pick2 : K.cont, p[0], p[2], c.at[2], { y: p[1] }); }
-    for (const l of this.floodPlan()) { put(K.tower, l.x, l.z, Math.atan2(l.tx - l.x, l.tz - l.z), { s: 1.25 }); if (!l.front && R() < 0.5) { const p = l.c.world(l.c.local(l.x, l.z)[0] + 2, 9.6); put(K.gen, p[0], p[2], R() * 6); } }
+    for (const l of this.floodPlan()) { if (l.mast) continue; put(K.tower, l.x, l.z, Math.atan2(l.tx - l.x, l.tz - l.z), { s: 1.25 }); if (!l.front && R() < 0.5) { const p = l.c.world(l.c.local(l.x, l.z)[0] + 2, 9.6); put(K.gen, p[0], p[2], R() * 6); } }
     for (const c of this.courses) {
       const face = c.at[2] - Math.PI / 2, P = (n, s, q, yaw = 0, o = {}) => { const p = c.world(s, q); put(n, p[0], p[2], face + yaw, o); }, steep = (s, q) => { const p = c.world(s, q), n = f.normal(p[0], p[2]); return n[1] < 0.93 || Math.abs(gy(p[0], p[2]) - c.at[3] - c.slope * s) > 1.4; };
       const hot = (s) => { let v = 0.20; for (const [a, b] of c.kill) if (b - a < 30) v = Math.max(v, 0.95 - Math.abs(s - (a + b) / 2) / 26); for (const l of c.loops) v = Math.max(v, 1 - Math.abs(s - l.x) / 24); for (const e of [2, c.end]) v = Math.max(v, 1 - Math.abs(s - e) / 26); for (const q of c.pieces) if (q.look === 'container' || q.look === 'van') v = Math.max(v, 0.7 - Math.abs(s - q.bx) / 22); return clamp(v, 0, 1); };
@@ -215,7 +223,12 @@ export class TrialsWorld extends World {
       for (let s = -14; s < c.end + 20; s += 2.32) { if (steep(s, 6.6)) continue; const h = hot(s); if (h > 0.22 || R() < 0.35) P(K.bar, s, 6.5 + (R() - 0.5) * 0.08, (R() - 0.5) * 0.04); else if (R() < 0.12) P(K.hay, s, 5.7, (R() - 0.5) * 0.4); }
       for (let s = -13; s < c.end + 19; s += 0.62) { const h = hot(s); if (R() < h * 0.95 && !steep(s, 7.3)) fan(s + (R() - 0.5) * 0.3, 7.25 + R() * 0.3); if (R() < h * 0.7 && !steep(s, 8.3)) fan(s + (R() - 0.5) * 0.5, 8.1 + R() * 0.7); }
       const st = info[K.stands] || {}, rows = st.rows || [[0.45, 1.4], [0.85, 0.7], [1.25, 0], [1.65, -0.7], [2.05, -1.4]], sw = (st.size || [8])[0]; for (const s0 of stands) { const b = c.world(s0, 11.1), y = gy(b[0], b[2]); P(K.stands, s0, 11.1); for (const [sy, sz] of rows) for (let u = -sw / 2 + 0.5; u < sw / 2 - 0.4; u += 0.58) if (R() < 0.82) { const w = c.world(s0 + u, 11.1 - sz + (R() < 0.12 ? 0 : 0)), up = R() < 0.16 && cheer.length; put(up ? pick(cheer) : pick(seats.length ? seats : stand), w[0], w[2], face + (R() - 0.5) * 0.3, { y: y + sy - (up ? 0.42 : 0), c: R() }); } }
-      for (const [n, s, q, y] of [[K.truck, -9, 15.5, Math.PI / 2 + 0.05], [K.tent, c.end + 13, 12, 0.1], [K.tent, 17, 12.4, -0.08], [K.van, c.end + 19, 14, 1.3], [K.pick2, 23, 13.2, 1.8], [K.spk, 12, 8.8, 0.1], [K.spk, c.end - 13, 9, -0.1], [K.cont, c.end * 0.45, 15.5, 1.5]]) if (n && !steep(s, q) && !steep(s + 3, q) && !steep(s - 3, q) && !stands.some((x) => Math.abs(x - s) < (n === K.truck ? 13 : 6.5))) P(n, s, q, y);
+      const E = c.end, park = [
+        [[K.truck, -9, 15.5, Math.PI / 2 + 0.05], [K.tent, E + 13, 12, 0.1], [K.tent, 17, 12.4, -0.08], [K.van, E + 19, 14, 1.3], [K.pick2, 23, 13.2, 1.8], [K.cont, E * 0.45, 15.5, 1.5]],
+        [[K.truck, E + 12, 15.8, Math.PI / 2 - 0.08], [K.truck, E * 0.3, 16.5, Math.PI / 2 + 0.04], [K.tent, -6, 12, 0.05], [K.tent, -1.5, 12.1, -0.04], [K.pick2, 14, 13, -1.3], [K.van, E * 0.62, 14, 1.7]],
+        [[K.van, -8, 12.6, 1.45], [K.van, -1, 13.4, 1.8], [K.pick2, 7, 13, -1.4], [K.truck, E * 0.55, 16, Math.PI / 2 + 0.1], [K.tent, E * 0.55 + 14, 12.2, 0.1], [K.tent, E + 6, 12.4, -0.06], [K.cont, E + 16, 14.5, 1.62]],
+        [[K.cont, -7, 14, 1.55], [K.tent, 1, 12.3, 0.08], [K.truck, E - 22, 15.8, Math.PI / 2 - 0.03], [K.pick2, E * 0.35, 13, 1.5], [K.pick2, E * 0.35 + 7, 13.4, 1.8], [K.tent, E * 0.7, 12.4, -0.1], [K.van, E + 15, 13.5, -1.4]]][Math.floor(R1(E, c.at[0]) * 4)];
+      for (const [n, s, q, y] of [...park, [K.spk, 12, 8.8, 0.1], [K.spk, E - 13, 9, -0.1]]) if (n && !steep(s, q) && !steep(s + 3, q) && !steep(s - 3, q) && !stands.some((x) => Math.abs(x - s) < (n === K.truck ? 13 : 6.5))) P(n, s, q, y);
     }
   }
 }
